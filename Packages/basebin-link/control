@@ -1,0 +1,11 @@
+Package: dopamine-basebin-link
+Name: GuaOS BaseBin Link
+Author: GuaOS Team
+Maintainer: GuaOS Team
+Architecture: iphoneos-arm64
+Version: 1.0.0
+Provides: opainject, guaos-basebin-link
+Section: Libraries
+Priority: standard
+Homepage: https://github.com/guapioss/guaos-honor-dopamine
+Description: Symlinks to GuaOS Base Binaries

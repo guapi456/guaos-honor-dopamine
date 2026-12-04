@@ -1,0 +1,10 @@
+Package: libroot-dopamine
+Name: libroot (GuaOS)
+Author: GuaOS Team
+Maintainer: GuaOS Team
+Architecture: iphoneos-arm64
+Version: 1.0.1
+Provides: libroot-guaos
+Priority: optional
+Section: Development
+Description: libroot for GuaOS

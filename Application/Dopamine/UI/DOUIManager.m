@@ -142,7 +142,9 @@
     NSMutableArray *requestedKeys = [NSMutableArray new];
     BOOL migratedLegacyGuaOSKey = NO;
     for (id key in enabledPkgManagers) {
-        if ([key isEqual:@"org.coolstar.SileoStore"]) {
+        if ([key isEqual:@"org.coolstar.SileoStore"] ||
+            [key isEqual:@"org.coolstar.Sileo"] ||
+            [key isEqual:@"sileo"]) {
             [requestedKeys addObject:@"com.guapioss.GuaOSStore"];
             migratedLegacyGuaOSKey = YES;
         } else if ([key isKindOfClass:[NSString class]] && ![requestedKeys containsObject:key]) {

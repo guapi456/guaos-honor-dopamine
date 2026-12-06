@@ -113,6 +113,19 @@ def patch_binary(raw):
     return bytes(data), patches
 
 
+def patch_helper(raw):
+    start, length = sections(raw)["__cstring"]
+    strings = raw[start:start + length]
+    before = b"/Applications/Sileo.app/Sileo"
+    after = b"/Applications/GuaOS.app/GuaOS"
+    if strings.count(before + b"\0") != 1:
+        raise ValueError("Unexpected pinned helper parent executable path")
+    # Keep parent-path authentication and the SILEO protocol, adapting only
+    # the renamed caller path and human-readable diagnostics.
+    patched = strings.replace(before, after).replace(b"Sileo", b"GuaOS")
+    return raw[:start] + patched + raw[start + length:]
+
+
 def replace_values(value, chinese=False):
     if isinstance(value, str):
         return value.replace("Sileo", "\u8363\u8000\u5546\u57ce" if chinese else "GuaOS")
@@ -208,6 +221,8 @@ def main():
             entitlements = subprocess.check_output(["ldid", "-e", str(executable)])
         patched, patches = patch_binary(original_binary)
         executable.write_bytes(patched)
+        helper = app / "giveMeRoot"
+        helper.write_bytes(patch_helper(helper.read_bytes()))
         info = plistlib.loads((app / "Info.plist").read_bytes())
         info["CFBundleIdentifier"] = STORE_ID
         info["CFBundleExecutable"] = "GuaOS"
@@ -264,7 +279,8 @@ def main():
             text = path.read_text().replace("/Applications/Sileo.app", "/Applications/GuaOS.app")
             path.write_text(text, encoding="utf-8")
         report = {"vendor_sha256": SOURCE_HASH, "package": PACKAGE_ID, "bundle": STORE_ID,
-            "swift_module": "Sileo (ABI preserved)", "instruction_patches": patches}
+            "swift_module": "Sileo (ABI preserved)", "instruction_patches": patches,
+            "helper_parent_executable": "/Applications/GuaOS.app/GuaOS"}
         if args.unsigned_check:
             print(json.dumps(report, indent=2))
             print("PASS: vendor checksum, Mach-O literal expectations, metadata, localizations, icons; no unsigned deb emitted")

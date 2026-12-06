@@ -57,6 +57,10 @@ archive inspection, installation, and device behavior separate.
 
 ## Current Batch
 
+- Follow-up inspection found the vendor helper authenticates its caller using
+  `/Applications/Sileo.app/Sileo`. Adapt that pinned literal to the actual
+  GuaOS executable without removing the parent authentication check; add
+  regression and archive guards. Do not publish the earlier candidate.
 - Explicitly disable tweak loading for environment-hidden Apps.
 - Disable automatic official Dopamine app/environment updates, matching Mijia
   and preventing an upstream TIPA from replacing branded runtime identities.

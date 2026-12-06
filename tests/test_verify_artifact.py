@@ -1,12 +1,15 @@
 import hashlib
+import io
 import plistlib
 import struct
 import sys
+import tarfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from verify_artifact import macho_slices, verify_macho, verify_resources
+from prepare_store import SOURCE_HASH, patch_helper, read_ar, sections
 
 
 def signed_fixture():
@@ -107,6 +110,33 @@ class ResourceTests(unittest.TestCase):
     def test_missing_optional_resource(self):
         seals = plistlib.dumps({"files2": {"optional": {"optional": True, "hash2": b"hash"}}})
         self.assertEqual(verify_resources(seals, {}.__getitem__), 0)
+
+
+class StoreHelperTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        vendor = (Path(__file__).resolve().parents[1] / "Vendor/sileo-2.5.1.deb").read_bytes()
+        if hashlib.sha256(vendor).hexdigest() != SOURCE_HASH:
+            raise ValueError("Vendor Sileo checksum mismatch")
+        members = read_ar(vendor)
+        data = next(raw for name, raw in members.items() if name.startswith("data.tar"))
+        with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+            helper = next(item for item in archive if item.name.endswith("/giveMeRoot"))
+            cls.raw = archive.extractfile(helper).read()
+
+    def test_rebranded_parent_authentication_path(self):
+        patched = patch_helper(self.raw)
+        self.assertEqual(len(patched), len(self.raw))
+        self.assertIn(b"/Applications/GuaOS.app/GuaOS\0", patched)
+        self.assertNotIn(b"/Applications/Sileo.app/Sileo\0", patched)
+        start, length = sections(self.raw)["__cstring"]
+        self.assertEqual(patched[:start], self.raw[:start])
+        self.assertEqual(patched[start + length:], self.raw[start + length:])
+
+    def test_unexpected_vendor_helper_rejected(self):
+        damaged = self.raw.replace(b"/Applications/Sileo.app/Sileo", b"/Applications/Other.app/Other")
+        with self.assertRaisesRegex(ValueError, "Unexpected pinned helper"):
+            patch_helper(damaged)
 
 
 if __name__ == "__main__":

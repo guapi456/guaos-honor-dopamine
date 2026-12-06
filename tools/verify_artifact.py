@@ -181,7 +181,12 @@ def verify_store(raw):
         resource_count = verify_resources(read("_CodeSignature/CodeResources"), read)
         require("com.guapioss.GuaOS" in entitlements.get("keychain-access-groups", []),
             "Missing branded keychain access group")
-        helper, _ = verify_macho(read("giveMeRoot"))
+        helper_raw = read("giveMeRoot")
+        require(b"/Applications/GuaOS.app/GuaOS\0" in helper_raw,
+            "Wrong helper parent executable path")
+        require(b"/Applications/Sileo.app/Sileo\0" not in helper_raw,
+            "Old helper parent executable path retained")
+        helper, _ = verify_macho(helper_raw)
         for name, item in entries.items():
             require(item.uid == 0 and item.gid == 0, f"Non-root archive owner: {name}")
         from PIL import Image

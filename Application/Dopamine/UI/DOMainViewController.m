@@ -74,7 +74,7 @@
     }
 
     //Header
-    DOHeaderView *headerView = [[DOHeaderView alloc] initWithImage: [UIImage imageNamed:@"Dopamine"] subtitles: @[
+    DOHeaderView *headerView = [[DOHeaderView alloc] initWithImage: [UIImage imageNamed:@"HonorBrand"] subtitles: @[
         [DOGlobalAppearance mainSubtitleString:[[DOEnvironmentManager sharedManager] versionSupportString]],
         [DOGlobalAppearance secondarySubtitleString:DOLocalizedString(@"Credits_Made_By")],
     ]];
@@ -103,6 +103,9 @@
         }],
         [UIAction actionWithTitle:DOLocalizedString(@"Menu_Credits_Title") image:[UIImage systemImageNamed:@"info.circle" withConfiguration:[DOGlobalAppearance smallIconImageConfiguration]] identifier:@"credits" handler:^(__kindof UIAction * _Nonnull action) {
             [self.navigationController pushViewController:[[DOCreditsViewController alloc] init] animated:YES];
+        }],
+        [UIAction actionWithTitle:@"刷新图标" image:[UIImage systemImageNamed:@"arrow.triangle.2.circlepath" withConfiguration:[DOGlobalAppearance smallIconImageConfiguration]] identifier:@"refresh-icons" handler:^(__kindof UIAction * _Nonnull action) {
+            [self refreshIcons];
         }]
     ] delegate:self];
     
@@ -171,6 +174,32 @@
             });
         }
     });
+}
+
+- (void)refreshIcons
+{
+    UIAlertController *progress = [UIAlertController alertControllerWithTitle:@"正在刷新图标" message:@"\n" preferredStyle:UIAlertControllerStyleAlert];
+    UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
+    spinner.translatesAutoresizingMaskIntoConstraints = NO;
+    [progress.view addSubview:spinner];
+    [NSLayoutConstraint activateConstraints:@[
+        [spinner.centerXAnchor constraintEqualToAnchor:progress.view.centerXAnchor],
+        [spinner.bottomAnchor constraintEqualToAnchor:progress.view.bottomAnchor constant:-18],
+    ]];
+    [spinner startAnimating];
+    [self presentViewController:progress animated:YES completion:^{
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            int result = [[DOEnvironmentManager sharedManager] rebuildIconCache];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [progress dismissViewControllerAnimated:YES completion:^{
+                    NSString *message = result == 0 ? @"图标刷新完成" : [NSString stringWithFormat:@"刷新失败，返回码：%d", result];
+                    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"图标刷新" message:message preferredStyle:UIAlertControllerStyleAlert];
+                    [alert addAction:[UIAlertAction actionWithTitle:@"确定" style:UIAlertActionStyleDefault handler:nil]];
+                    [self presentViewController:alert animated:YES completion:nil];
+                }];
+            });
+        });
+    }];
 }
 
 - (NSString *)jailbreakButtonTitle
@@ -385,7 +414,8 @@
 
 - (BOOL)actionMenuActionIsEnabled:(UIAction *)action
 {
-    if ([action.identifier isEqualToString:@"respring"] || [action.identifier isEqualToString:@"reboot-userspace"]) {
+    if ([action.identifier isEqualToString:@"respring"] || [action.identifier isEqualToString:@"reboot-userspace"] ||
+        [action.identifier isEqualToString:@"refresh-icons"]) {
         return [[DOEnvironmentManager sharedManager] isJailbroken];
     }
     return YES;

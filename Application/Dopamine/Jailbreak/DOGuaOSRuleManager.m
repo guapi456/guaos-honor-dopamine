@@ -33,6 +33,10 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
 + (UIImage *)_applicationIconImageForBundleIdentifier:(NSString *)bundleIdentifier format:(int)format scale:(CGFloat)scale;
 @end
 
+@interface LSApplicationProxy (GuaOSIdentity)
+@property (nonatomic, readonly) NSString *bundleIdentifier;
+@end
+
 @implementation DOGuaOSRuleManager
 
 + (instancetype)sharedManager
@@ -76,7 +80,7 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
 
     NSArray *noInject = [NSArray arrayWithContentsOfFile:self.injectionRulesPath];
     for (id value in noInject) {
-        if ([value isKindOfClass:[NSString class]] && value.length > 0) {
+        if ([value isKindOfClass:[NSString class]] && [(NSString *)value length] > 0) {
             [self.bundleNoInjectRules addObject:value];
         }
     }
@@ -104,8 +108,11 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
         }
         app.displayName = localizedName.length > 0 ? localizedName : bundleIdentifier;
         app.bundleURL = proxy.bundleURL;
-        if ([UIImage respondsToSelector:@selector(_applicationIconImageForBundleIdentifier:format:scale:)]) {
-            app.icon = [UIImage _applicationIconImageForBundleIdentifier:bundleIdentifier format:0 scale:UIScreen.mainScreen.scale];
+        Class iconClass = NSClassFromString(@"UIImage");
+        if ([iconClass respondsToSelector:@selector(_applicationIconImageForBundleIdentifier:format:scale:)]) {
+            Class screenClass = NSClassFromString(@"UIScreen");
+            CGFloat scale = screenClass ? [[screenClass mainScreen] scale] : 2.0;
+            app.icon = [iconClass _applicationIconImageForBundleIdentifier:bundleIdentifier format:0 scale:scale];
         }
         [result addObject:app];
     }];

@@ -21,6 +21,7 @@
 #import <libjailbreak/display.h>
 #import <libjailbreak/machine_info.h>
 #import <libjailbreak/carboncopy.h>
+#import <libjailbreak/guaos_apt.h>
 
 #import <IOKit/IOKitLib.h>
 #import "DOUIManager.h"
@@ -56,6 +57,9 @@ extern char **environ;
         }
         else if ([self isInstalledThroughTrollStore]) {
             [self locateJailbreakRoot];
+        }
+        if ([self isJailbroken]) {
+            [self repairPackageManagerState];
         }
     }
     return self;
@@ -106,7 +110,8 @@ extern char **environ;
         
         // First attempt at finding jailbreak root, look for Dopamine 2.x path
         for (NSString *subItem in [[NSFileManager defaultManager] contentsOfDirectoryAtPath:activePrebootPath error:nil]) {
-            if (subItem.length == 15 && [subItem hasPrefix:@"dopamine-"]) {
+            if ((subItem.length == 13 && [subItem hasPrefix:@"guappp-"]) ||
+                (subItem.length == 15 && [subItem hasPrefix:@"dopamine-"])) {
                 randomizedJailbreakPath = [activePrebootPath stringByAppendingPathComponent:subItem];
                 break;
             }
@@ -191,7 +196,7 @@ extern char **environ;
             [randomString appendFormat:@"%C", randomCharacter];
         }
         
-        NSString *randomJailbreakFolderName = [NSString stringWithFormat:@"dopamine-%@", randomString];
+        NSString *randomJailbreakFolderName = [NSString stringWithFormat:@"guappp-%@", randomString];
         NSString *randomizedJailbreakPath = [activePrebootPath stringByAppendingPathComponent:randomJailbreakFolderName];
         NSString *jailbreakRootPath = [randomizedJailbreakPath stringByAppendingPathComponent:@"procursus"];
         
@@ -457,12 +462,12 @@ extern char **environ;
     [self spawnJbctlAsRootWithArgs:@[@"reboot_userspace"]];
 }
 
-- (void)rebuildIconCache
+- (int)rebuildIconCache
 {
     int trollStoreResult = [self runTrollStoreAction:@"refresh-all"];
-    if (trollStoreResult == 0) return;
+    if (trollStoreResult == 0) return 0;
     NSLog(@"GuaOS TrollStore refresh-all failed: %d; falling back to jbctl rebuild_icon_cache", trollStoreResult);
-    [self spawnJbctlAsRootWithArgs:@[@"rebuild_icon_cache"]];
+    return [self spawnJbctlAsRootWithArgs:@[@"rebuild_icon_cache"]];
 }
 
 - (void)refreshJailbreakApps
@@ -836,6 +841,18 @@ extern char **environ;
 - (NSError *)finalizeBootstrap
 {
     return [_bootstrapper finalizeBootstrap];
+}
+
+- (int)repairPackageManagerState
+{
+    __block int result = EACCES;
+    [self runAsRoot:^{
+        [self runUnsandboxed:^{
+            result = guaos_repair_apt(JBROOT_PATH(""));
+        }];
+    }];
+    NSLog(@"[GuaOS][apt] dependency/status maintenance returned %d", result);
+    return result;
 }
 
 - (NSError *)deleteBootstrap

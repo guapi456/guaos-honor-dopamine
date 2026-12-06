@@ -3107,7 +3107,7 @@
 					"$(PROJECT_DIR)/Frameworks",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Honor;
+				INFOPLIST_KEY_CFBundleDisplayName = "荣耀";
 				INFOPLIST_FILE = Dopamine/Info.plist;
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Dopamine needs to access your photo library to support picking a boot logo";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -3146,7 +3146,7 @@
 					"$(PROJECT_DIR)/Frameworks",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Honor;
+				INFOPLIST_KEY_CFBundleDisplayName = "荣耀";
 				INFOPLIST_FILE = Dopamine/Info.plist;
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Dopamine needs to access your photo library to support picking a boot logo";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;

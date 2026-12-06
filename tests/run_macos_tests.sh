@@ -10,3 +10,7 @@ clang -Wall -Wextra -Werror -Wno-unused-parameter -DGUAOS_RULES_TEST \
 "$output/test_guaos_rules"
 "$output/test_guaos_rules" extension
 "$output/test_guaos_rules" disabled
+clang -fobjc-arc -Wall -Wextra -Werror tests/test_guaos_apt.m \
+    BaseBin/libjailbreak/src/guaos_apt.m -framework Foundation \
+    -o "$output/test_guaos_apt"
+"$output/test_guaos_apt"

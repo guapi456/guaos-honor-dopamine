@@ -15,3 +15,6 @@ Standalone/Honor-GuaOS.tar
 Tools/fastPathSign/.build_*
 Exploits/kfd/kfd.framework/kfd
 .sign
+/Application/Dopamine/Resources/guaos.deb
+/Application/Dopamine/Resources/guaos-store-build.json
+/tools/__pycache__/

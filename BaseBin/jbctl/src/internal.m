@@ -3,6 +3,7 @@
 #import <libjailbreak/libjailbreak.h>
 #import <sys/mount.h>
 #import <libjailbreak/stock_fixes.h>
+#import <libjailbreak/guaos_apt.h>
 
 SInt32 CFUserNotificationDisplayAlert(CFTimeInterval timeout, CFOptionFlags flags, CFURLRef iconURL, CFURLRef soundURL, CFURLRef localizationURL, CFStringRef alertHeader, CFStringRef alertMessage, CFStringRef defaultButtonTitle, CFStringRef alternateButtonTitle, CFStringRef otherButtonTitle, CFOptionFlags *responseFlags) API_AVAILABLE(ios(3.0));
 
@@ -179,7 +180,10 @@ int jbctl_handle_internal(const char *command, int argc, char* argv[])
 		}
 		exec_cmd(JBROOT_PATH("/usr/bin/uicache"), "-a", NULL);
 	}
-	else if (!strcmp(command, "install_pkg")) {
+    else if (!strcmp(command, "repair_guaos_apt")) {
+        return guaos_repair_apt(JBROOT_PATH(""));
+    }
+    else if (!strcmp(command, "install_pkg")) {
 		if (argc > 1) {
 			extern char **environ;
 			const char *dpkg = JBROOT_PATH("/usr/bin/dpkg");

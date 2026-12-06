@@ -45,6 +45,12 @@ jobs:
       - name: Rule Runtime Regression
         run: bash tests/run_macos_tests.sh
 
+      - name: Store Build Dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/honor-tools"
+          "$RUNNER_TEMP/honor-tools/bin/pip" install Pillow==13.0.0
+          echo "$RUNNER_TEMP/honor-tools/bin" >> "$GITHUB_PATH"
+
       - name: Install better GNU Make
         run: |
           brew install make
@@ -110,3 +116,4 @@ jobs:
           name: Honor-GuaOS
           path: |
             ${{ github.workspace }}/Application/Honor.tipa
+            ${{ github.workspace }}/Application/Dopamine/Resources/guaos-store-build.json

@@ -10,11 +10,14 @@ ifeq ($(BUILD_STANDALONE), 1)
 export BUILD_STANDALONE = 1
 endif
 
-all:
+all: prepare-resources
 	@$(MAKE) -C BaseBin
 	@$(MAKE) -C Packages
 	@$(MAKE) -C Application
 	@$(MAKE) -C Standalone
+
+prepare-resources:
+	python3 tools/prepare_store.py
 
 clean:
 	@$(MAKE) -C BaseBin clean
@@ -32,4 +35,4 @@ update-basebin: all
 	scp -C ./BaseBin/basebin.tar "$(DEVICE):/var/mobile/Documents/basebin.tar"
 	ssh $(DEVICE) "/var/jb/basebin/jbctl update basebin /var/mobile/Documents/basebin.tar"
 
-.PHONY: update clean
+.PHONY: update clean prepare-resources

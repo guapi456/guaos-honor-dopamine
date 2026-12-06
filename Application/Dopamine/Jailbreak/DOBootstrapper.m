@@ -38,7 +38,7 @@ static NSArray<NSString *> *GuaOSPackageAliases(NSString *identifier)
             @"libkrw0-dopamine" : @[@"libkrw0-dopamine", @"libkrw0-guaos"],
             @"libroot-dopamine" : @[@"libroot-dopamine", @"libroot-guaos"],
             @"dopamine-basebin-link" : @[@"dopamine-basebin-link", @"guaos-basebin-link"],
-            @"guaos-sileo" : @[@"guaos-sileo", @"com.guapioss.GuaOSStore", @"org.coolstar.SileoStore", @"sileo"],
+            @"guaos-sileo" : @[@"com.guapioss.guaos", @"guaos-sileo", @"org.coolstar.sileo", @"sileo"],
         };
     });
     return aliases[identifier] ?: @[identifier ?: @""];
@@ -527,11 +527,12 @@ NSString *const bootstrapErrorDomain = @"BootstrapErrorDomain";
             else if ([line hasPrefix:@"Version: "]) version = [line substringFromIndex:9];
         }
 
+        if ([packageInfo rangeOfString:@"Status: install ok installed"].location == NSNotFound) continue;
         if ([aliases containsObject:packageName]) return version;
         for (NSString *provided in [provides componentsSeparatedByString:@","]) {
             NSString *name = [provided stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
             NSRange versionStart = [name rangeOfString:@"("];
-            if (versionStart.location != NSNotFound) name = [name substringToIndex:versionStart.location];
+            if (versionStart.location != NSNotFound) name = [[name substringToIndex:versionStart.location] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
             if ([aliases containsObject:name]) return version;
         }
     }
@@ -549,6 +550,12 @@ NSString *const bootstrapErrorDomain = @"BootstrapErrorDomain";
         if (r != 0) {
             return [NSError errorWithDomain:bootstrapErrorDomain code:BootstrapErrorCodeFailedFinalising userInfo:@{NSLocalizedDescriptionKey : [NSString stringWithFormat:@"Failed to install %@: %d\n", name, r]}];
         }
+    }
+    int repair = [[DOEnvironmentManager sharedManager] repairPackageManagerState];
+    if (repair != 0 && repair != EBUSY) {
+        return [NSError errorWithDomain:bootstrapErrorDomain code:BootstrapErrorCodeFailedFinalising userInfo:@{
+            NSLocalizedDescriptionKey : [NSString stringWithFormat:@"GuaOS package dependency repair failed: %s", strerror(repair)]
+        }];
     }
     return nil;
 }

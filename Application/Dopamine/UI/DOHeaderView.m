@@ -37,11 +37,23 @@
         self.logoView = [[UIImageView alloc] init];
         self.logoView.translatesAutoresizingMaskIntoConstraints = NO;
         self.logoView.image = [image imageWithAlignmentRectInsets:UIEdgeInsetsMake(7, 0, -7, 0)];
-        [stackView addArrangedSubview:self.logoView];
+        UIStackView *brand = [[UIStackView alloc] initWithArrangedSubviews:@[self.logoView]];
+        brand.axis = UILayoutConstraintAxisHorizontal;
+        brand.spacing = 12;
+        brand.alignment = UIStackViewAlignmentCenter;
+        UILabel *title = [UILabel new];
+        title.text = @"荣耀 / Honor";
+        title.textColor = UIColor.whiteColor;
+        title.font = [UIFont systemFontOfSize:34 weight:UIFontWeightSemibold];
+        title.adjustsFontSizeToFitWidth = YES;
+        title.minimumScaleFactor = 0.65;
+        [brand addArrangedSubview:title];
+        [stackView addArrangedSubview:brand];
+        [brand.widthAnchor constraintLessThanOrEqualToAnchor:stackView.widthAnchor].active = YES;
 
         [NSLayoutConstraint activateConstraints:@[
             [self.logoView.heightAnchor constraintEqualToConstant:40],
-            [self.logoView.widthAnchor constraintEqualToAnchor:self.logoView.heightAnchor multiplier:image.size.width / image.size.height],
+            [self.logoView.widthAnchor constraintEqualToConstant:40],
         ]];
 
         //3 - Add our subtitles to our stack

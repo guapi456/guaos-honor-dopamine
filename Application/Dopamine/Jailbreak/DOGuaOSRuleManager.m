@@ -71,7 +71,9 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
 
 - (NSString *)runtimeConfigPath
 {
-    return JBROOT_PATH(@"/basebin/config.plist") ?: @"/var/jb/basebin/config.plist";
+    NSString *root = JBROOT_PATH(@"");
+    return root.length > 0 ? [root stringByAppendingPathComponent:@"basebin/config.plist"] :
+        @"/var/jb/basebin/config.plist";
 }
 
 - (void)loadRules
@@ -117,7 +119,8 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
         Class iconClass = NSClassFromString(@"UIImage");
         if ([iconClass respondsToSelector:@selector(_applicationIconImageForBundleIdentifier:format:scale:)]) {
             Class screenClass = NSClassFromString(@"UIScreen");
-            CGFloat scale = screenClass ? [[screenClass mainScreen] scale] : 2.0;
+            UIScreen *screen = screenClass ? [screenClass mainScreen] : nil;
+            CGFloat scale = screen ? screen.scale : 2.0;
             app.icon = [iconClass _applicationIconImageForBundleIdentifier:bundleIdentifier format:0 scale:scale];
         }
         [result addObject:app];

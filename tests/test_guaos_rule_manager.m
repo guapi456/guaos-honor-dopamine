@@ -85,6 +85,8 @@ int main(void)
         testRoot = nil;
         GuaOSTestRuleManager *fallback = make_manager(preferences);
         assert([fallback.runtimeConfigPath isEqualToString:@"/var/jb/basebin/config.plist"]);
+        testRoot = @"";
+        assert([fallback.runtimeConfigPath isEqualToString:@"/var/jb/basebin/config.plist"]);
 
         testRoot = firstRoot;
         testJailbroken = YES;

@@ -1,79 +1,98 @@
 # GuaOS Feature Map
 
-This document maps the Honor/GuaOS behavior to the implementation files.
+Updated 2026-12-06. Implementation evidence is not device-behavior evidence.
+See `MIJIA_COMPARISON.md` for the detailed comparison and remaining validation.
 
-## App hide and no-injection rules
+## Rules and UI
 
 | Feature | Implementation |
 | --- | --- |
-| Installed-app discovery and search | `Application/Dopamine/Jailbreak/DOGuaOSRuleManager.m`, `Application/Dopamine/UI/Settings/DOAppHidePickerViewController.m` |
-| Hide-environment switch | `DOGuaOSAppHideModeEnvironment` |
-| Long-press mode menu | `DOAppHidePickerViewController.m` |
-| Bundle ID no-injection editor | `DOGuaOSNoInjectRulesViewController.m` |
-| Bundle ID validation and deduplication | `DOGuaOSNoInjectRulesViewController.m` |
-| Rule persistence | `/var/mobile/Library/Preferences/.GuaOSAppHideRules.plist` and `.GuaOSInjectionRules.plist` |
-| Runtime hand-off | `/var/jb/basebin/config.plist` keys `AppHideEnvironment`, `AppHideNoInject`, and `HiddenPaths` |
+| Installed apps, icons, search, toggles, long-press modes | `Application/Dopamine/UI/Settings/DOAppHidePickerViewController.m` |
+| Bundle ID validation, deduplication, independent list editor | `Application/Dopamine/UI/Settings/DOGuaOSNoInjectRulesViewController.m` |
+| Rule transaction, rollback, app and extension termination | `Application/Dopamine/Jailbreak/DOGuaOSRuleManager.m` |
+| Refreshable C/XPC config, app/extension path matching | `BaseBin/systemhook/src/common/guaos_rules.c` |
+| Parent-side spawn/exec no-injection decision | `BaseBin/systemhook/src/common/common.c` |
+| Hide hooks and explicit tweak suppression | `BaseBin/systemhook/src/main.c` |
 
-Changing a rule persists it immediately and terminates matching processes so the next launch receives the new injection decision.
+User files are `/var/mobile/Library/Preferences/.GuaOSAppHideRules.plist`
+and `.GuaOSInjectionRules.plist`. Runtime config is
+`/var/jb/basebin/config.plist`, with keys `AppHideEnvironment`,
+`AppHideNoInject`, and `HiddenPaths`. Existing config keys are retained.
 
-## systemhook hiding
+The runtime config is the final commit point. Failed writes restore earlier
+preference writes and the UI reports the error. Successful edits terminate
+affected apps and extensions; this does not automatically reopen them.
+Removed targets are included. Rules selected before jailbreak are published
+before launchd injection. Existing Mijia rule files are not imported.
 
-`BaseBin/systemhook/src/common/hide_hooks.c` covers:
+## Hiding
 
-- `stat`, `lstat`, `fstatat`, `access`, `open`, `openat`, `fopen`
-- `readlink`, `realpath`, `readdir`
-- `getenv` and common jailbreak-related environment keys
-- `sysctl`/`sysctlbyname` process tables
-- `statfs`, `getfsstat`, and `getmntinfo`
-- `dladdr`, `_dyld_get_image_name`
-- `proc_listpids`, `proc_pidpath`
+`hide_hooks.c` implements file metadata, access including `faccessat`,
+opening, path resolution, directory enumeration, environment variables,
+process queries, mount queries, and dynamic-image name filtering.
+`guaos_path.h` normalizes relative components and enforces prefix boundaries;
+dirfd-aware calls resolve the parent without invoking hooked path APIs.
 
-`BaseBin/systemhook/src/common/guaos_objc_hooks.m` covers:
+`guaos_objc_hooks.m` implements URL scheme checks, installed-app enumeration,
+`NSProcessInfo.environment`, and selected `NSFileManager` queries.
+Hooks are enabled only for environment-hidden apps and matching extensions.
+That mode retains systemhook but disables third-party tweak loading.
+No-injection mode excludes systemhook in the parent spawn/exec decision,
+so it does not promise the user-space hiding provided by environment mode.
 
-- `UIApplication canOpenURL:` for jailbreak URL schemes
-- LaunchServices installed-app enumeration
-- `NSProcessInfo environment`
-- `NSFileManager` path and directory queries
+These are user-space filters, not a complete kernel hiding implementation
+or a guarantee against all jailbreak checks.
 
-The hooks are only installed for bundle IDs present in `AppHideEnvironment`.
+## Diagnostics and Maintenance
 
-## Launchd diagnostics
+`DOJailbreaker.m` logs rule publication, child spawn/wait/exit, and boomerang:
+jbctl wait 20 seconds, opainject wait 30 seconds, handshake wait 40 seconds.
+It kills and reaps timed-out child processes and destroys/joins the
+boomerang receiver on every return path.
 
-`Application/Dopamine/Jailbreak/DOJailbreaker.m` records:
+`DOEnvironmentManager.m` and `DOMainViewController.m` expose icon refresh
+with progress, TrollStore `refresh-all`, and `jbctl rebuild_icon_cache`
+fallback. `DOUIManager.m` disables automatic upstream app/environment
+updates to avoid replacing the branded fork with official payloads.
 
-- GuaOS rule persistence failures
-- jbctl spawn, wait, exit status, and a 20-second timeout
-- opainject return status
-- launchdhook boomerang handshake and a 40-second timeout
+`guaos_apt.m`, dispatched through `jbctl internal guaos_repair_apt`, repairs
+legacy essential dependencies and store `Provides` aliases only when the
+branded store is installed. It holds dpkg frontend and database record locks,
+skips pending update journals, saves `status.guaos.bak`, preserves status
+ownership/mode, fsyncs, atomically renames, and invalidates APT binary caches.
+Bootstrap/install maintenance calls are in `DOBootstrapper.m`.
 
-The daemon files are named:
+## Product Identities
 
-- `BaseBin/_external/basebin/LaunchDaemons/com.guapioss.Honor.startup.plist`
-- `BaseBin/_external/basebin/LaunchDaemons/com.guapioss.Honor.idownloadd.plist`
+| Component | Actual identity |
+| --- | --- |
+| Main app | Display name Honor in Chinese; `Honor.app/Honor`; `com.guapioss.Honor` |
+| Store | Honor Store in Chinese; `GuaOS.app/GuaOS`; `com.guapioss.GuaOSStore` |
+| Store deb | `com.guapioss.guaos`, versioned `org.coolstar.sileo` alias |
+| libroot | `libroot-guaos`, versioned `libroot-dopamine` alias |
+| libkrw provider | `libkrw0-guaos`, versioned `libkrw0-dopamine` alias |
+| Basebin link | `guaos-basebin-link`, versioned `dopamine-basebin-link` alias |
+| Daemon labels | `com.guapioss.Honor.startup` and `com.guapioss.Honor.idownloadd` |
+| New root prefix | `guappp-`; old `dopamine-` discovery retained |
 
-## TrollStore icon refresh
+`prepare_store.py` verifies the pinned vendor checksum and expected Swift
+instruction literals, transforms bundle/package metadata, updates icons and
+localizations, and signs executables inside-out with strict deep verification.
+The root helper keeps its original entitlements, root owner, and setuid mode.
+Swift module names, compiled storyboard identifiers, BGTask IDs, and the
+SILEO helper protocol remain unchanged ABI contracts.
 
-`DOEnvironmentManager.m` invokes the bundled app's `trollstore refresh-all` action first. A non-zero result falls back to:
+## Tests and Packaging
 
-```text
-jbctl rebuild_icon_cache
-```
+- `tests/run_macos_tests.sh`: app/extension rules, refresh, damaged/deleted
+  configs, concurrent readers, normalization, APT parsing/idempotence,
+  dpkg lock contention, pending journals, and backup.
+- `tests/test_verify_artifact.py`: valid and damaged code pages, special
+  slots, universal binaries, malformed hashes, and resource seals.
+- `tools/verify_artifact.py`: source SHA binding, TIPA integrity, main/nested/
+  runtime signatures, resource seals, store IDs/icons/privileges, support
+  package identities, and required runtime files.
+- CI does not upload an artifact until compilation and archive checks pass.
 
-## GuaOS package and APT compatibility
-
-- The package-manager picker displays `GuaOS` and installs `guaos.deb`.
-- Legacy preference key `org.coolstar.SileoStore` migrates to `com.guapioss.GuaOSStore`.
-- `DOBootstrapper.m` backs up `dpkg/status` to `status.guaos.bak`.
-- Package version checks understand both current and GuaOS alias names.
-- Existing upstream package identities are retained inside binary deb metadata so dpkg upgrades and removals remain compatible.
-- Local package control files use GuaOS names and add `Provides` aliases (`libroot-guaos`, `libkrw0-guaos`, `guaos-basebin-link`).
-
-## Brand identifiers
-
-- App display name: `Honor`
-- App bundle identifier: `com.guapioss.Honor`
-- Preference file: `com.guapioss.Honor.plist`
-- Package-manager key: `com.guapioss.GuaOSStore`
-- LaunchDaemon labels: `com.guapioss.Honor.*`
-
-The source directory remains `Application/Dopamine` to minimize Xcode path churn; product, bundle, package-manager, daemon, and runtime identifiers use Honor/GuaOS names.
+No activation, binding, renewal, build-expiry, or clock-rollback gate was added.
+Upstream exploit selection and supported-device logic are retained.

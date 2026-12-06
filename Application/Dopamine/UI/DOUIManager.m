@@ -37,9 +37,8 @@
 
 - (BOOL)isUpdateAvailable
 {
-    NSString *latestVersion = [self getLatestReleaseTag];
-    NSString *currentVersion = [self getLaunchedReleaseTag];
-    return [latestVersion numericalVersionRepresentation] > [currentVersion numericalVersionRepresentation];
+    // Upstream releases do not contain the Honor runtime or package identities.
+    return NO;
 }
 
 - (NSArray *)getUpdatesInRange:(NSString *)start end:(NSString *)end
@@ -88,13 +87,7 @@
 
 - (BOOL)environmentUpdateAvailable
 {
-    if (![[DOEnvironmentManager sharedManager] jailbrokenVersion])
-        return NO;
-
-    NSString *jailbrokenVersion = [[DOEnvironmentManager sharedManager] jailbrokenVersion];
-    NSString *launchedVersion = [self getLaunchedReleaseTag];
-    
-    return [launchedVersion numericalVersionRepresentation] > [jailbrokenVersion numericalVersionRepresentation];
+    return NO;
 }
 
 - (bool)launchedReleaseNeedsManualUpdate

@@ -18,3 +18,5 @@ Exploits/kfd/kfd.framework/kfd
 /Application/Dopamine/Resources/guaos.deb
 /Application/Dopamine/Resources/guaos-store-build.json
 /tools/__pycache__/
+/tests/__pycache__/
+/Application/Honor-verification.json

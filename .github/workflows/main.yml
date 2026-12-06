@@ -56,6 +56,9 @@ jobs:
           brew install make
           echo "PATH=$(brew --prefix make)/libexec/gnubin:$PATH" >> $GITHUB_ENV
 
+      - name: Artifact Verifier Regression
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+
       - name: Install THEOS
         run: |
           set -x
@@ -109,6 +112,11 @@ jobs:
           chmod +x BaseBin/tar
           gmake -j$(sysctl -n hw.logicalcpu) NIGHTLY=1
 
+      - name: Verify Artifact
+        run: |
+          python3 tools/verify_artifact.py Application/Honor.tipa \
+            --source-commit "$GITHUB_SHA" --report Application/Honor-verification.json
+
       - name: Upload Artifact
         id: dopamine-latest-upload
         uses: actions/upload-artifact@main
@@ -117,3 +125,4 @@ jobs:
           path: |
             ${{ github.workspace }}/Application/Honor.tipa
             ${{ github.workspace }}/Application/Dopamine/Resources/guaos-store-build.json
+            ${{ github.workspace }}/Application/Honor-verification.json

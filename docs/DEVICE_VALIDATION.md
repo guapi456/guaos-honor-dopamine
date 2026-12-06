@@ -36,6 +36,11 @@ Observed on 2026-12-06, Asia/Shanghai. This is not a jailbreak success report.
 - A press request on the non-destructive Advanced navigation item did not
   produce confirmed navigation in the following screenshot. API completion
   must not be called a successful UI tap.
+- A follow-up at 23:42 used the corrected serialized-element envelope and
+  waited for the launched app before focusing the target. Its inspected
+  screenshot still showed Settings rather than the Advanced screen.
+- A DVT `isPidDebuggable:` query was rejected as an unrecognized selector by
+  this iOS service. The debug state could not be determined through it.
 - A harmless DVT path-launch probe for `/usr/bin/true` with no bundle ID was
   rejected by `com.apple.dt.deviceprocesscontrolservice`, code 2. It did not
   establish an arbitrary CLI/helper execution route.
@@ -50,6 +55,9 @@ The next installation path needs a working TrollStore UI/file-opening route
 or a manual side-by-side installation of the exact verified Honor TIPA.
 Installing the app and validating its UI are distinct from pressing Jailbreak.
 The latter still requires an explicit decision about the existing environment.
+`MANUAL_ACCEPTANCE.md` pins the current RC3 and documents TrollStore's
+in-app Apps / `+` / Install from URL route, checked against its 2.1.1 source.
+That route does not require changing the URL Scheme setting.
 
 After installation, verify launch, displayed brand, settings, installed-app
 icons/search, rule editing/rollback, and persistence before attempting any
@@ -58,5 +66,6 @@ store package operations, timeout cleanup, and reboot behavior remain untested.
 
 Local screenshots are in the parent `deliverables` directory:
 `device-screen-20261206.png`, `device-trollstore-20261206.png`, and
-`device-navigation-probe-20261206.png`. They were inspected locally and are
+`device-navigation-probe-20261206.png`, plus the follow-up
+`device-advanced-probe-20261206.png`. They were inspected locally and are
 not included in the release or committed to this repository.

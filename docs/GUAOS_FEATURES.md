@@ -1,6 +1,6 @@
 # GuaOS Feature Map
 
-Updated 2026-12-06. Implementation evidence is not device-behavior evidence.
+Updated 2026-12-07. Implementation evidence is not device-behavior evidence.
 See `MIJIA_COMPARISON.md` for the detailed comparison and remaining validation.
 
 ## Rules and UI
@@ -24,6 +24,13 @@ preference writes and the UI reports the error. Successful edits terminate
 affected apps and extensions; this does not automatically reopen them.
 Removed targets are included. Rules selected before jailbreak are published
 before launchd injection. Existing Mijia rule files are not imported.
+
+Runtime configuration paths are resolved from the current root for each
+transaction, not cached when the manager is created. Nil and empty roots
+fall back to `/var/jb`; retrieving a root string does not convert an empty
+NSString into a filesystem path. A transaction refuses to write if an
+original cannot be read for rollback. Only a definite file-not-found result
+is treated as absence.
 
 ## Hiding
 
@@ -102,6 +109,13 @@ SILEO helper protocol remain unchanged ABI contracts.
   Zombie diagnostics are enabled. Systemhook uses manual reference counting;
   its static sets own their storage, and returned environment dictionaries
   follow autoreleased return conventions.
+- `tests/test_guaos_rule_manager.m`: the production manager with real
+  temporary-file transactions, changing/nil/empty roots, unrelated runtime
+  keys, mode/list updates, and affected-identifier recording. For a non-root
+  test process it also checks failures at the second/final write, unreadable
+  originals, rollback of previously absent files, and no termination after
+  a failed edit. Privilege blocks and process termination use test doubles;
+  UIKit declarations and a renamed workspace class isolate host dependencies.
 - `tests/test_verify_artifact.py`: valid and damaged code pages, special
   slots, universal binaries, malformed hashes, resource seals, and the
   checksum-pinned helper path contract (14 cases).

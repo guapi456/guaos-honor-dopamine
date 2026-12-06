@@ -1,6 +1,6 @@
 # Honor / GuaOS Continuation
 
-Updated: 2026-12-06. Previous task: 01a24b72-6305-70d1-b70c-b695e8cde08e.
+Updated: 2026-12-07. Previous task: 01a24b72-6305-70d1-b70c-b695e8cde08e.
 Original requirements: 01a2429e-a3b9-7b41-a2bb-b6c888bf1119.
 
 ## Actual Goal
@@ -18,7 +18,8 @@ archive inspection, installation, and device behavior separate.
 
 - Workspace: current repository, `guaos-dopamine` under the Mijia workspace.
 - Branch: `honor-equivalence-20261206`, based on origin/main `985356b`.
-- Official baseline: opa334/Dopamine 3.x, version 3.0.13.
+- Official tag 3.0.13: `5b1d2c1c3bf54dd8e3641d29c60cd3a0c13cde88`.
+  Exact tree/submodule evidence: `UPSTREAM_PROVENANCE.md`.
 - Mijia evidence: `../mijia-v5.7-feature-port/docs/feature_comparison_2026-12-04.md`.
 - Git: `H:\Tools\MinGit\cmd\git.exe`.
 - GitHub CLI: discover using `Get-ChildItem H:\*\.cache\gh_*\bin\gh.exe`.
@@ -33,6 +34,7 @@ archive inspection, installation, and device behavior separate.
 - Full feature/source map: `GUAOS_FEATURES.md`.
 - Detailed Mijia comparison and acceptance checklist: `MIJIA_COMPARISON.md`.
 - Device observations and non-replacement constraints: `DEVICE_VALIDATION.md`.
+- Exact side-by-side installation and pending acceptance: `MANUAL_ACCEPTANCE.md`.
 - Implemented: transactional App/extension rules, C/XPC refreshable runtime
   config, hide/no-injection decisions, diagnostics/timeouts, icon refresh,
   branded and signed store/support packages, locked/atomic APT repair.
@@ -43,17 +45,17 @@ archive inspection, installation, and device behavior separate.
 
 ## Current Delivery
 
-- RC2 source: `d4e3d51b225412b4fc8f6b6f534c3beaf9d17ebe`.
-- Successful CI: `47665326749`, upload completed 2026-12-06 15:26:22 UTC.
-- Four native suites/eight invocations, 14 Python cases, compilation,
+- RC3 source: `07473a907eaf3ab23d92364c63919c17751e63bf`.
+- Successful CI: `47670919707`, upload completed 2026-12-06 16:20:50 UTC.
+- Five native suites/nine invocations, 14 Python cases, compilation,
   archive verification, and upload passed. Downloaded artifact independently
   rechecked; structured local/CI reports are exactly equal.
-- File: `../deliverables/Honor-GuaOS-d4e3d51/Honor.tipa`, 54,264,170 bytes.
-- SHA-256: `ef2cbe8aa14204a1a5d186d98dfd22565c6fde1c0739cd2e0daf2cfaaf22d964`.
-- RC2 release tag: `honor-guaos-3.0.13-rc2-20261206`; prerelease only.
+- File: `../deliverables/Honor-GuaOS-07473a9/Honor.tipa`, 54,264,187 bytes.
+- SHA-256: `84ab17deb84042b4d3ebedd24c09f987bd052fbe3960a65647308780444e46fd`.
+- RC3 release tag: `honor-guaos-3.0.13-rc3-20261207`; prerelease only.
 - Checks: 94 outer/286 store resources, 14 nested and 22 runtime executables,
   signatures, source binding, package IDs/icons, helper ownership/setuid.
-- RC1 (`ab21c0a`, run `47660352693`) remains historical evidence. The initial
+- RC1 (`ab21c0a`) and RC2 (`d4e3d51`) remain historical evidence. The initial
   `6bf87e4` package is superseded and rejected by the current helper verifier.
 - Documentation-only commits do not change the delivered binary source SHA.
 
@@ -77,6 +79,13 @@ archive inspection, installation, and device behavior separate.
 
 ## Changes Since RC1
 
+- RC3 resolves runtime paths against the current root on every transaction,
+  handles nil/empty root strings without a Foundation path exception, and
+  refuses unreadable rollback snapshots. The new production-manager suite
+  verifies real file transactions, mode/list edits, preserved config keys,
+  second/final-write denial, unreadable originals, absent-file rollback,
+  memory rollback, and no termination request on failure. Permission cases
+  executed, not skipped. Root/unsandbox blocks and termination are test doubles.
 - Production fixes: resolved realpath and symlink-target checks, truncated
   readlink handling, proc_pidpath failure ABI/cleared buffer, Foundation
   relative paths, and retained static filter sets under manual reference
@@ -87,6 +96,10 @@ archive inspection, installation, and device behavior separate.
   one method replacement are exercised. Zombie diagnostics cover static-set
   lifetime. These are not iOS interposition or target-app success tests.
 - Next: establish a working TrollStore installation/UI path or request a
-  manual side-by-side install of the exact RC2. Do not execute Jailbreak or
+  manual side-by-side install of the exact RC3. Do not execute Jailbreak or
   replace the old root without an explicit decision. Continue real-device
   acceptance; archive success is not product equivalence.
+- Manual route confirmed from TrollStore 2.1.1 source: Apps / `+` /
+  Install from URL (does not need URL Scheme enabled). No successful remote
+  tap or installation is established. The next external dependency is
+  manual installation and opening Honor without pressing Jailbreak.

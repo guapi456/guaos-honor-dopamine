@@ -43,7 +43,7 @@
 
 - (void)updateSearchResultsForSearchController:(UISearchController *)searchController
 {
-    NSString *query = searchController.searchBar.text.stringByTrimmingCharactersInSet(NSCharacterSet.whitespaceAndNewlineCharacterSet);
+    NSString *query = [searchController.searchBar.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     if (query.length == 0) {
         self.filteredApps = self.allApps;
     } else {
@@ -74,7 +74,7 @@
     if (!cell) {
         cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:reuseIdentifier];
         UISwitch *toggle = [UISwitch new];
-        toggle.addTarget(self, action:@selector(environmentSwitchChanged:), forControlEvents:UIControlEventValueChanged);
+        [toggle addTarget:self action:@selector(environmentSwitchChanged:) forControlEvents:UIControlEventValueChanged];
         cell.accessoryView = toggle;
         UILongPressGestureRecognizer *longPress = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleLongPress:)];
         longPress.minimumPressDuration = 0.55;

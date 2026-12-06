@@ -141,7 +141,32 @@ static FILE *hide_fopen(const char *path, const char *mode)
 static ssize_t hide_readlink(const char *path, char *buf, size_t size)
 {
     if (should_hide_path(path)) return hidden_errno();
-    return orig_readlink(path, buf, size);
+    ssize_t result = orig_readlink(path, buf, size);
+    if (result <= 0 || !guaos_rules_should_hide_environment()) return result;
+    char target[PATH_MAX];
+    ssize_t length = result;
+    if ((size_t)result == size || (size_t)result >= sizeof(target)) {
+        length = orig_readlink(path, target, sizeof(target) - 1);
+        if (length <= 0) return result;
+    } else {
+        memcpy(target, buf, (size_t)length);
+    }
+    target[length] = '\0';
+    bool hidden = false;
+    if (target[0] == '/') {
+        hidden = guaos_rules_path_hidden(target);
+    } else {
+        const char *slash = strrchr(path, '/');
+        char absolute[PATH_MAX];
+        int written = snprintf(absolute, sizeof(absolute), "%.*s/%s",
+            slash ? (int)(slash - path) : 1, slash ? path : ".", target);
+        if (written >= 0 && (size_t)written < sizeof(absolute)) hidden = should_hide_path(absolute);
+    }
+    if (hidden) {
+        memset(buf, 0, (size_t)result);
+        return hidden_errno();
+    }
+    return result;
 }
 
 static char *hide_realpath(const char *path, char *resolved)
@@ -150,7 +175,14 @@ static char *hide_realpath(const char *path, char *resolved)
         errno = ENOENT;
         return NULL;
     }
-    return orig_realpath(path, resolved);
+    char *result = orig_realpath(path, resolved);
+    if (result && guaos_rules_should_hide_environment() && guaos_rules_path_hidden(result)) {
+        if (resolved) resolved[0] = '\0';
+        else free(result);
+        errno = ENOENT;
+        return NULL;
+    }
+    return result;
 }
 
 static struct dirent *hide_readdir(DIR *dir)
@@ -281,7 +313,11 @@ static const char *hide_dyld_get_image_name(uint32_t index)
 static int hide_proc_pidpath(int pid, void *buffer, uint32_t buffersize)
 {
     int result = orig_proc_pidpath(pid, buffer, buffersize);
-    if (result > 0 && guaos_rules_should_hide_environment() && hidden_process_path(buffer)) return hidden_errno();
+    if (result > 0 && guaos_rules_should_hide_environment() && hidden_process_path(buffer)) {
+        memset(buffer, 0, buffersize);
+        errno = ENOENT;
+        return 0;
+    }
     return result;
 }
 

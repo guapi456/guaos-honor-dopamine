@@ -13,6 +13,14 @@ static BOOL (*origFileExistsAtPathIsDirectory)(id, SEL, NSString *, BOOL *);
 static NSArray *(*origContentsOfDirectoryAtPath)(id, SEL, NSString *, NSError **);
 static NSData *(*origContentsAtPath)(id, SEL, NSString *);
 
+static BOOL GuaOSPathHidden(NSString *path)
+{
+    if (!path.length) return NO;
+    NSString *absolute = path.isAbsolutePath ? path :
+        [NSFileManager.defaultManager.currentDirectoryPath stringByAppendingPathComponent:path];
+    return guaos_rules_path_hidden(absolute.fileSystemRepresentation);
+}
+
 static BOOL GuaOSIsJailbreakBundleIdentifier(NSString *identifier)
 {
     static NSSet<NSString *> *hiddenIdentifiers;
@@ -94,13 +102,13 @@ static NSDictionary *GuaOSProcessEnvironment(id self, SEL command)
 
 static BOOL GuaOSFileExistsAtPath(id self, SEL command, NSString *path)
 {
-    if (guaos_rules_should_hide_environment() && guaos_rules_path_hidden(path.fileSystemRepresentation)) return NO;
+    if (guaos_rules_should_hide_environment() && GuaOSPathHidden(path)) return NO;
     return origFileExistsAtPath ? origFileExistsAtPath(self, command, path) : NO;
 }
 
 static BOOL GuaOSFileExistsAtPathIsDirectory(id self, SEL command, NSString *path, BOOL *isDirectory)
 {
-    if (guaos_rules_should_hide_environment() && guaos_rules_path_hidden(path.fileSystemRepresentation)) {
+    if (guaos_rules_should_hide_environment() && GuaOSPathHidden(path)) {
         if (isDirectory) *isDirectory = NO;
         return NO;
     }
@@ -109,7 +117,7 @@ static BOOL GuaOSFileExistsAtPathIsDirectory(id self, SEL command, NSString *pat
 
 static NSArray *GuaOSContentsOfDirectoryAtPath(id self, SEL command, NSString *path, NSError **error)
 {
-    if (guaos_rules_should_hide_environment() && guaos_rules_path_hidden(path.fileSystemRepresentation)) {
+    if (guaos_rules_should_hide_environment() && GuaOSPathHidden(path)) {
         if (error) *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:ENOENT userInfo:nil];
         return nil;
     }
@@ -117,7 +125,7 @@ static NSArray *GuaOSContentsOfDirectoryAtPath(id self, SEL command, NSString *p
     if (!contents || !guaos_rules_should_hide_environment()) return contents;
     NSMutableArray *visible = [NSMutableArray arrayWithCapacity:contents.count];
     for (NSString *entry in contents) {
-        if (!guaos_rules_path_hidden([path stringByAppendingPathComponent:entry].fileSystemRepresentation)) {
+        if (!GuaOSPathHidden([path stringByAppendingPathComponent:entry])) {
             [visible addObject:entry];
         }
     }
@@ -126,7 +134,7 @@ static NSArray *GuaOSContentsOfDirectoryAtPath(id self, SEL command, NSString *p
 
 static NSData *GuaOSContentsAtPath(id self, SEL command, NSString *path)
 {
-    if (guaos_rules_should_hide_environment() && guaos_rules_path_hidden(path.fileSystemRepresentation)) {
+    if (guaos_rules_should_hide_environment() && GuaOSPathHidden(path)) {
         return nil;
     }
     return origContentsAtPath ? origContentsAtPath(self, command, path) : nil;

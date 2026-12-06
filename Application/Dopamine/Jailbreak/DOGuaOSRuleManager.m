@@ -7,13 +7,15 @@
 #import "DOEnvironmentManager.h"
 #import <CoreServices/LSApplicationProxy.h>
 #import <CoreServices/LSApplicationWorkspace.h>
+#import <limits.h>
 #import <libjailbreak/jbroot.h>
-#import <libjailbreak/util.h>
 #import <sys/proc_info.h>
 #import <libproc.h>
 #import <signal.h>
 #import <errno.h>
 #import <unistd.h>
+#import <stdlib.h>
+#import <string.h>
 
 @implementation DOGuaOSInstalledApp
 @end
@@ -61,11 +63,15 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
 
     _appHideRulesPath = @"/var/mobile/Library/Preferences/.GuaOSAppHideRules.plist";
     _injectionRulesPath = @"/var/mobile/Library/Preferences/.GuaOSInjectionRules.plist";
-    _runtimeConfigPath = JBROOT_PATH(@"/basebin/config.plist") ?: @"/var/jb/basebin/config.plist";
     _appRules = [NSMutableDictionary dictionary];
     _bundleNoInjectRules = [NSMutableOrderedSet orderedSet];
     [self loadRules];
     return self;
+}
+
+- (NSString *)runtimeConfigPath
+{
+    return JBROOT_PATH(@"/basebin/config.plist") ?: @"/var/jb/basebin/config.plist";
 }
 
 - (void)loadRules
@@ -203,7 +209,8 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
         NSMutableArray<NSString *> *paths = [NSMutableArray arrayWithArray:@[self.appHideRulesPath, self.injectionRulesPath]];
         NSMutableArray *objects = [NSMutableArray arrayWithArray:@[hideRules, self.bundleNoInjectRules.array]];
         if ([DOEnvironmentManager sharedManager].isJailbroken || geteuid() == 0) {
-            NSDictionary *existingRuntime = [NSDictionary dictionaryWithContentsOfFile:self.runtimeConfigPath];
+            NSString *runtimeConfigPath = self.runtimeConfigPath;
+            NSDictionary *existingRuntime = [NSDictionary dictionaryWithContentsOfFile:runtimeConfigPath];
             NSMutableDictionary *runtime = existingRuntime.mutableCopy ?: [NSMutableDictionary dictionary];
             runtime[kRuntimeEnvironmentKey] = runtimeEnvironment;
             runtime[kRuntimeNoInjectKey] = self.bundleNoInjectRules.array;
@@ -220,7 +227,7 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
             NSString *jailbreakRoot = JBROOT_PATH(@"");
             if (jailbreakRoot.length > 0) [hiddenPaths addObject:jailbreakRoot];
             runtime[kRuntimeHiddenPathsKey] = hiddenPaths.array;
-            [paths addObject:self.runtimeConfigPath];
+            [paths addObject:runtimeConfigPath];
             [objects addObject:runtime];
         }
         NSMutableArray *encoded = [NSMutableArray array];
@@ -229,7 +236,14 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
             NSData *data = [NSPropertyListSerialization dataWithPropertyList:objects[i] format:NSPropertyListBinaryFormat_v1_0 options:0 error:&writeError];
             if (!data) return;
             [encoded addObject:data];
-            [previous addObject:[NSData dataWithContentsOfFile:paths[i]] ?: NSNull.null];
+            NSError *readError = nil;
+            NSData *snapshot = [NSData dataWithContentsOfFile:paths[i] options:0 error:&readError];
+            if (!snapshot && !([readError.domain isEqualToString:NSCocoaErrorDomain] &&
+                readError.code == NSFileReadNoSuchFileError)) {
+                writeError = readError;
+                return;
+            }
+            [previous addObject:snapshot ?: NSNull.null];
         }
         for (NSUInteger i = 0; i < paths.count; i++) {
             NSString *parent = paths[i].stringByDeletingLastPathComponent;

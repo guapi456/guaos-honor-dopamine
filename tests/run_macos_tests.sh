@@ -22,6 +22,11 @@ clang -Wall -Wextra -Werror -Wno-unused-parameter -DGUAOS_RULES_TEST \
     -o "$output/test_guaos_objc_hooks"
 NSZombieEnabled=YES "$output/test_guaos_objc_hooks"
 NSZombieEnabled=YES "$output/test_guaos_objc_hooks" disabled
+clang -fobjc-arc -Wall -Wextra -Werror -Wno-unused-parameter \
+    -Itests/support -isystem BaseBin/_external/include \
+    tests/test_guaos_rule_manager.m -framework Foundation \
+    -o "$output/test_guaos_rule_manager"
+"$output/test_guaos_rule_manager"
 clang -fobjc-arc -Wall -Wextra -Werror tests/test_guaos_apt.m \
     BaseBin/libjailbreak/src/guaos_apt.m -framework Foundation \
     -o "$output/test_guaos_apt"

@@ -26,7 +26,7 @@ static BOOL GuaOSIsJailbreakBundleIdentifier(NSString *identifier)
     static NSSet<NSString *> *hiddenIdentifiers;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        hiddenIdentifiers = [NSSet setWithArray:@[
+        hiddenIdentifiers = [[NSSet alloc] initWithArray:@[
             @"com.guapioss.Honor", @"com.guapioss.GuaOSStore", @"com.opa334.Dopamine",
             @"com.opa334.TrollStore", @"org.coolstar.SileoStore",
             @"com.saurik.Cydia", @"xyz.willy.Zebra",
@@ -43,7 +43,7 @@ static BOOL GuaOSCanOpenURL(id self, SEL command, NSURL *url)
         static NSSet<NSString *> *hiddenSchemes;
         static dispatch_once_t onceToken;
         dispatch_once(&onceToken, ^{
-            hiddenSchemes = [NSSet setWithArray:@[@"cydia", @"sileo", @"guaos", @"honor", @"guappp", @"zbra", @"filza", @"dopamine", @"trollstore"]];
+            hiddenSchemes = [[NSSet alloc] initWithArray:@[@"cydia", @"sileo", @"guaos", @"honor", @"guappp", @"zbra", @"filza", @"dopamine", @"trollstore"]];
         });
         if ([hiddenSchemes containsObject:scheme]) return NO;
     }
@@ -93,7 +93,7 @@ static NSDictionary *GuaOSProcessEnvironment(id self, SEL command)
 {
     NSDictionary *environment = origProcessEnvironment ? origProcessEnvironment(self, command) : @{};
     if (!guaos_rules_should_hide_environment()) return environment;
-    NSMutableDictionary *visible = [environment mutableCopy];
+    NSMutableDictionary *visible = [NSMutableDictionary dictionaryWithDictionary:environment];
     for (NSString *key in @[@"DYLD_INSERT_LIBRARIES", @"DYLD_LIBRARY_PATH", @"JB_ROOT_PATH", @"JB_BOOT_UUID", @"DISABLE_TWEAKS", @"_SafeMode", @"_MSSafeMode"]) {
         [visible removeObjectForKey:key];
     }

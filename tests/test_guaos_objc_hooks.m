@@ -64,6 +64,11 @@ int main(int argc, char **argv)
         configPath = config.fileSystemRepresentation;
         processPath = [app stringByAppendingPathComponent:@"Target"].fileSystemRepresentation;
 
+        @autoreleasepool {
+            assert(GuaOSIsJailbreakBundleIdentifier(@"com.guapioss.Honor"));
+            (void)GuaOSCanOpenURL(nil, NULL, [NSURL URLWithString:@"guaos://package/test"]);
+        }
+        assert(GuaOSIsJailbreakBundleIdentifier(@"com.guapioss.Honor"));
         GuaOSTestApplication *application = [GuaOSTestApplication new];
         GuaOSHookInstanceMethod(GuaOSTestApplication.class, @selector(canOpenURL:),
             (IMP)GuaOSCanOpenURL, (IMP *)&origCanOpenURL);
@@ -111,7 +116,8 @@ int main(int argc, char **argv)
         assert(GuaOSContentsAtPath(manager, @selector(contentsAtPath:), @"visible"));
         assert([manager changeCurrentDirectoryPath:oldDirectory]);
         assert([manager removeItemAtPath:root error:NULL]);
-        puts("PASS: ObjC method replacement, URL/app enumeration, environment, real Foundation file APIs, relative paths, disabled passthrough");
+        [application release];
+        puts("PASS: ObjC method replacement, persistent filter sets, URL/app enumeration, environment, real Foundation file APIs, relative paths, disabled passthrough");
     }
     return 0;
 }

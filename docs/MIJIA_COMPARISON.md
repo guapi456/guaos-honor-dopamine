@@ -9,8 +9,8 @@
 但尚未进行设备安装、实际越狱、具体 App 隐藏或商城安装卸载测试，
 因此不能把当前证据描述为“真机功能等价已验证”。
 
-当前候选构建：`ab21c0a9c9e0ab2be9554b828bdf5bcd1a1ad0f7`，
-GitHub Actions `47660352693`，编译、原生回归、14 项 Python 回归及归档检查通过。
+当前 RC2 候选构建：`d4e3d51b225412b4fc8f6b6f534c3beaf9d17ebe`，
+GitHub Actions `47665326749`，编译、四套原生回归的八次运行、14 项 Python 回归及归档检查通过。
 下载后的本地报告与 CI 报告一致。
 首轮 `6bf87e4` 包已作废：后续检查发现商城助手仍期望 Sileo 父进程路径。
 当前版本保留该身份校验，并将期望路径改为 GuaOS。
@@ -31,13 +31,13 @@ GitHub Actions `47660352693`，编译、原生回归、14 项 Python 回归及�
 | 启动链 | 本地静态分析没有闭合选中规则到隐藏/禁注入的完整链路 | 发布配置到 basebin；父进程按路径读 Bundle ID；spawn/exec 决策接入 | 配置刷新与匹配回归通过；实际注入待测 |
 | 隐藏环境模式 | 界面意图是隐藏查询结果且不加载插件 | 保留 systemhook 过滤，明确禁止第三方 TweakLoader 加载 | 源码与编译；效果待测 |
 | 完全不注入模式 | 界面意图是父进程排除注入 | 父进程决策跳过 systemhook；不把它宣传成同时具备注入式过滤 | 源码与编译；进程镜像待测 |
-| 文件查询 | stat/lstat/fstatat/access/faccessat 等 | 对应入口已接入；包含 faccessat 和 dirfd 相对路径处理 | 路径规范化回归通过；实际 API 待测 |
-| 文件打开 | open/openat/fopen | 对应入口；正确读取 O_CREAT 的变参 mode | 已编译；实际 API 待测 |
-| 路径和目录 | readlink/realpath/readdir | 对应入口；按完整路径过滤目录项，前缀边界检查 | 路径回归通过；不是逐字复制米家全部路径表 |
-| Foundation 文件接口 | 已确认安装点未含这些额外接口 | 增加 NSFileManager 存在性、目录读取和文件读取过滤 | 已编译；设备待测 |
+| 文件查询 | stat/lstat/fstatat/access/faccessat 等 | 对应入口已接入；包含 faccessat 和 dirfd 相对路径处理 | macOS 真实临时文件上的生产包装器回归通过；iOS 拦截待测 |
+| 文件打开 | open/openat/fopen | 对应入口；正确读取 O_CREAT 的变参 mode | macOS 生产包装器回归通过；iOS 拦截待测 |
+| 路径和目录 | readlink/realpath/readdir | 过滤解析后路径和绝对/相对链接目标，处理截断缓冲区；按完整路径过滤目录项 | macOS 包装器回归通过；不是逐字复制米家全部路径表 |
+| Foundation 文件接口 | 已确认安装点未含这些额外接口 | 增加 NSFileManager 存在性、目录读取和文件读取过滤；相对路径按当前目录解析 | macOS 真实 Foundation API 包装器回归通过；iOS 安装点待测 |
 | 动态库查询 | dladdr 和镜像名称处理 | 对应查询过滤或名称替换 | 不是完整镜像计数/所有枚举机制隐藏 |
 | 环境变量 | getenv 过滤 | getenv 与 NSProcessInfo.environment | 已编译；原始 environ 内存不是承诺覆盖面 |
-| 进程查询 | sysctl 相关过滤 | sysctl/sysctlbyname/proc_listpids/proc_pidpath | 已编译；系统版本差异待测 |
+| 进程查询 | sysctl 相关过滤 | sysctl/sysctlbyname/proc_listpids/proc_pidpath；隐藏 pidpath 时清空缓冲并返回 0 | 受控响应的 macOS 包装器回归通过；系统版本差异待测 |
 | 挂载查询 | 对特定 .fakelib 记录改写 | statfs/getfsstat/getmntinfo 过滤；匹配发布的越狱根路径 | 策略不同，不是米家逐字移植 |
 | URL Scheme | canOpenURL: | 过滤越狱工具和荣耀/GuaOS scheme | 方法存在时安装；设备待测 |
 | 已安装 App 枚举 | allInstalledApplications | 该入口及 enumerateApplicationsOfType:block: | 方法存在时安装；设备待测 |
@@ -80,11 +80,17 @@ GitHub Actions `47660352693`，编译、原生回归、14 项 Python 回归及�
    资源篡改、必需/可选资源缺失，以及助手父进程路径契约，共 14 项。
 4. TIPA 校验：ZIP 完整性、嵌入源码 SHA、主程序及嵌套和 runtime Mach-O
    页签名、Info.plist/CodeResources、资源哈希、包 ID、图标、权限和 runtime 文件。
+5. 新增 C/Objective-C 包装器回归在 `d4e3d51` 的 CI `47665326749` 中通过：
+   21 个 C 注册请求、真实临时文件、dirfd/变参打开、链接目标及截断缓冲、
+   目录和环境、受控进程/挂载/镜像响应、一个真实方法替换、URL/App 枚举、
+   Foundation 相对路径以及自动释放池排空后的过滤集合生命周期。
+   两套测试均覆盖关闭模式；C 符号注册被桩替代，不证明 iOS 动态拦截已经成功。
+   集合所有权和环境字典返回约定已按 systemhook 的非 ARC 编译方式修复。
 
 这些测试不执行 iOS 漏洞利用，不证明银行 App、游戏等具体目标的检测结果。
 
-当前 `Honor.tipa` 为 54,260,773 字节，SHA-256：
-`d4287fab8252b7345fd6ab26a78b067c2f11d1bedb54b21b5b01cc5c7f8ad979`。
+当前 RC2 `Honor.tipa` 为 54,264,170 字节，SHA-256：
+`ef2cbe8aa14204a1a5d186d98dfd22565c6fde1c0739cd2e0daf2cfaaf22d964`。
 归档报告覆盖 94 个主包资源、286 个商城资源、14 个嵌套 Mach-O 和 22 个运行时程序。
 
 ## 真机验收清单
@@ -101,5 +107,7 @@ GitHub Actions `47660352693`，编译、原生回归、14 项 Python 回归及�
 | TrollStore 刷新成功及失败后的 jbctl 回退 | 未执行 |
 | 注入失败/超时日志、线程和端口回收 | 未执行 |
 
-已有设备观察记录为 iPhone8,2 / iOS 15.8.8，装有米家 5.5、TrollStore 和配套商城；
-本轮没有替换其现有越狱环境。
+设备为 iPhone8,2 / iOS 15.8.8。较新的枚举中可见 TrollStore，但没有找到荣耀、
+米家或配套商城；preboot 目录仍可见旧 `zhifukkk-` 根，不能推断原环境已删除。
+DDI 挂载后已验证 TrollStore 启动、截图和辅助功能读取，但未建立可靠的安装控制路径，
+也没有安装荣耀或替换现有越狱环境。详见 `DEVICE_VALIDATION.md`。

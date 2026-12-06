@@ -89,7 +89,19 @@ SILEO helper protocol remain unchanged ABI contracts.
 
 - `tests/run_macos_tests.sh`: app/extension rules, refresh, damaged/deleted
   configs, concurrent readers, normalization, APT parsing/idempotence,
-  dpkg lock contention, pending journals, and backup.
+  dpkg lock contention, pending journals, and backup. It also runs the
+  production C/Objective-C hiding wrappers in selected and unselected modes.
+- `tests/test_guaos_hide_hooks.m`: 21 registration requests, real temporary
+  file and dirfd APIs, variadic open mode, symlink targets including truncated
+  readlink buffers, directory/environment filtering, and controlled
+  process/mount/image responses. Hidden `proc_pidpath` results clear the
+  buffer and return zero. Symbol registration is stubbed, not interposed.
+- `tests/test_guaos_objc_hooks.m`: a real method replacement, controlled
+  application enumeration and environment responses, real Foundation file
+  APIs, relative paths, and filter-set ownership across autorelease pools.
+  Zombie diagnostics are enabled. Systemhook uses manual reference counting;
+  its static sets own their storage, and returned environment dictionaries
+  follow autoreleased return conventions.
 - `tests/test_verify_artifact.py`: valid and damaged code pages, special
   slots, universal binaries, malformed hashes, resource seals, and the
   checksum-pinned helper path contract (14 cases).
@@ -97,6 +109,10 @@ SILEO helper protocol remain unchanged ABI contracts.
   runtime signatures, resource seals, store IDs/icons/privileges, support
   package identities, and required runtime files.
 - CI does not upload an artifact until compilation and archive checks pass.
+
+These macOS tests exercise wrapper behavior, not iOS symbol rebinding,
+private-class availability, launchd injection, or target-app detection.
+See `DEVICE_VALIDATION.md` for the current non-replacement device observations.
 
 No activation, binding, renewal, build-expiry, or clock-rollback gate was added.
 Upstream exploit selection and supported-device logic are retained.

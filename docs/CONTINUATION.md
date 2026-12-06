@@ -55,19 +55,25 @@ archive inspection, installation, and device behavior separate.
   94 outer resources, 286 store resources, 14 nested Mach-O executables,
   22 runtime binaries, package IDs, icons, helper setuid/ownership.
 
-## Current Batch
+## Current Delivery
 
-- Follow-up inspection found the vendor helper authenticates its caller using
-  `/Applications/Sileo.app/Sileo`. Adapt that pinned literal to the actual
-  GuaOS executable without removing the parent authentication check; add
-  regression and archive guards. Do not publish the earlier candidate.
-- Explicitly disable tweak loading for environment-hidden Apps.
-- Disable automatic official Dopamine app/environment updates, matching Mijia
-  and preventing an upstream TIPA from replacing branded runtime identities.
-- Add `tools/verify_artifact.py`, 12 Python regression tests, and CI artifact gate.
-- Replace stale documentation and add the detailed Mijia comparison.
-- Rebuild this batch, download and inspect the exact matching artifact, then
-  publish a clearly labeled prerelease with checksums and evidence.
+- Source: `ab21c0a9c9e0ab2be9554b828bdf5bcd1a1ad0f7`.
+- Successful run: `47660352693`, completed 2026-12-06 14:34:29 UTC.
+- All native rules/APT regressions, 14 Python cases, compilation, archive
+  verification, and CI upload passed. Downloaded artifact rechecked locally;
+  structured CI/local reports match.
+- File: `../deliverables/Honor-GuaOS-ab21c0a/Honor.tipa`, 54,260,773 bytes.
+- SHA-256: `d4287fab8252b7345fd6ab26a78b067c2f11d1bedb54b21b5b01cc5c7f8ad979`.
+- Release: `honor-guaos-3.0.13-rc1-20261206`, explicitly a prerelease with
+  device validation pending; TIPA, reports, store manifest, and checksums.
+- Fixed the vendor helper's authenticated caller path to
+  `/Applications/GuaOS.app/GuaOS`, preserving its authentication code.
+  The verifier demonstrably rejects the superseded `6bf87e4` archive.
+- Explicitly disable tweak loading in environment mode and automatic
+  official Dopamine replacement prompts.
+- Latest feature details: `GUAOS_FEATURES.md` and `MIJIA_COMPARISON.md`.
+- Documentation-only commits after the source SHA do not change the
+  delivered executable; use the embedded source SHA for reproducing it.
 
 ## Remaining Validation
 

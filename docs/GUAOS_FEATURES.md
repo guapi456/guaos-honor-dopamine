@@ -55,7 +55,8 @@ with progress, TrollStore `refresh-all`, and `jbctl rebuild_icon_cache`
 fallback. `DOUIManager.m` disables automatic upstream app/environment
 updates to avoid replacing the branded fork with official payloads.
 
-`guaos_apt.m`, dispatched through `jbctl internal guaos_repair_apt`, repairs
+`guaos_apt.m`, called from app/bootstrap maintenance and also exposed through
+`jbctl internal guaos_repair_apt`, repairs
 legacy essential dependencies and store `Provides` aliases only when the
 branded store is installed. It holds dpkg frontend and database record locks,
 skips pending update journals, saves `status.guaos.bak`, preserves status
@@ -78,7 +79,9 @@ Bootstrap/install maintenance calls are in `DOBootstrapper.m`.
 `prepare_store.py` verifies the pinned vendor checksum and expected Swift
 instruction literals, transforms bundle/package metadata, updates icons and
 localizations, and signs executables inside-out with strict deep verification.
-The root helper keeps its original entitlements, root owner, and setuid mode.
+The root helper keeps its original entitlements, root owner, setuid mode, and
+parent authentication check, with the expected executable adapted to
+`/Applications/GuaOS.app/GuaOS`.
 Swift module names, compiled storyboard identifiers, BGTask IDs, and the
 SILEO helper protocol remain unchanged ABI contracts.
 
@@ -88,7 +91,8 @@ SILEO helper protocol remain unchanged ABI contracts.
   configs, concurrent readers, normalization, APT parsing/idempotence,
   dpkg lock contention, pending journals, and backup.
 - `tests/test_verify_artifact.py`: valid and damaged code pages, special
-  slots, universal binaries, malformed hashes, and resource seals.
+  slots, universal binaries, malformed hashes, resource seals, and the
+  checksum-pinned helper path contract (14 cases).
 - `tools/verify_artifact.py`: source SHA binding, TIPA integrity, main/nested/
   runtime signatures, resource seals, store IDs/icons/privileges, support
   package identities, and required runtime files.

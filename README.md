@@ -19,12 +19,20 @@ this fork does not implement a new exploit or broaden that support.
 
 ## Verification Status
 
-The complete source build passed on macOS in
-[run 47657005559](https://github.com/guapi456/guaos-honor-dopamine/actions/runs/47657005559)
-at commit `6bf87e43fa6a9685260cfab79e7dd1c50fe4c767`.
-Rule and APT native regressions passed. The downloaded TIPA passed code-page,
-Info.plist, CodeResources, nested executable, package identity, permission,
-and runtime-payload inspection.
+The current RC source build passed on macOS in
+[run 47660352693](https://github.com/guapi456/guaos-honor-dopamine/actions/runs/47660352693)
+at commit `ab21c0a9c9e0ab2be9554b828bdf5bcd1a1ad0f7`.
+Rule and APT native regressions and all 14 Python regressions passed.
+CI and local archive reports match: 94 outer resources, 286 store resources,
+14 nested executables, 22 runtime binaries, package identities, permissions,
+and the store helper's authenticated parent path were checked.
+
+`Honor.tipa`: 54,260,773 bytes; SHA-256
+`d4287fab8252b7345fd6ab26a78b067c2f11d1bedb54b21b5b01cc5c7f8ad979`.
+The candidate and reports are attached to
+[RC1](https://github.com/guapi456/guaos-honor-dopamine/releases/tag/honor-guaos-3.0.13-rc1-20261206).
+The earlier `6bf87e4` build is superseded: its store helper still expected the
+Sileo executable path. That check is adapted, not removed, in the current RC.
 
 This is not evidence of successful installation, jailbreak, or hiding on a
 device. Real-device installation and behavior remain unverified. Earlier

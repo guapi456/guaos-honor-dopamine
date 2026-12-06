@@ -20,7 +20,7 @@ int guaos_test_proc_path(int pid, void *buffer, unsigned size)
 static void write_plist(NSDictionary *plist, NSString *path)
 {
     assert([[NSFileManager defaultManager] createDirectoryAtPath:path.stringByDeletingLastPathComponent
-        withIntermediateDirectories:YES attributes:nil error:nil]);
+        withIntermediateDirectories:YES attributes:nil error:NULL]);
     assert([plist writeToFile:path atomically:YES]);
 }
 
@@ -76,16 +76,16 @@ int main(int argc, char **argv)
         for (unsigned i = 0; i < 4; i++) assert(!pthread_create(&readers[i], NULL, read_rules, NULL));
         for (unsigned i = 0; i < 30; i++) write_plist(rules, config);
         for (unsigned i = 0; i < 4; i++) assert(!pthread_join(readers[i], NULL));
-        assert([@"invalid plist" writeToFile:config atomically:YES encoding:NSUTF8StringEncoding error:nil]);
+        assert([@"invalid plist" writeToFile:config atomically:YES encoding:NSUTF8StringEncoding error:NULL]);
         assert(guaos_rules_noinject_for_path(executable.fileSystemRepresentation));
         write_plist(@{@"AppHideNoInject": @[]}, config);
         assert(!guaos_rules_noinject_for_path(executable.fileSystemRepresentation));
         write_plist(@{@"AppHideNoInject": @[@"com.example.extension"]}, config);
         assert(guaos_rules_noinject_for_path(extensionPath));
         assert(!guaos_rules_noinject_for_path(executable.fileSystemRepresentation));
-        assert([[NSFileManager defaultManager] removeItemAtPath:config error:nil]);
+        assert([[NSFileManager defaultManager] removeItemAtPath:config error:NULL]);
         assert(!guaos_rules_noinject_for_path(extensionPath));
-        assert([[NSFileManager defaultManager] removeItemAtPath:root error:nil]);
+        assert([[NSFileManager defaultManager] removeItemAtPath:root error:NULL]);
         puts("PASS: path normalization, app/extension rules, refresh, malformed file, removal, concurrent readers");
     }
     return 0;

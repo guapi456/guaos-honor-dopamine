@@ -11,6 +11,7 @@ extern int guaos_test_proc_path(int pid, void *buffer, unsigned size);
 #else
 #include <libjailbreak/jbroot.h>
 #include <libproc.h>
+#include <sys/proc_info.h>
 #endif
 #include <pthread.h>
 #include <sys/stat.h>

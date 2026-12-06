@@ -1,5 +1,6 @@
 #include "guaos_rules.h"
-#include "private.h"
+#include <mach/mach.h>
+#include <libproc.h>
 #include <dlfcn.h>
 #include <dirent.h>
 #include <fcntl.h>
@@ -12,6 +13,7 @@
 #include <string.h>
 #include <sys/mount.h>
 #include <sys/proc.h>
+#include <sys/proc_info.h>
 #include <sys/stat.h>
 #include <sys/sysctl.h>
 #include <mach-o/dyld.h>
@@ -112,7 +114,7 @@ static int hide_open(const char *path, int flags, ...)
     if (should_hide_path(path)) return hidden_errno();
     va_list args;
     va_start(args, flags);
-    int result = (flags & O_CREAT) ? orig_open(path, flags, va_arg(args, mode_t)) : orig_open(path, flags);
+    int result = (flags & O_CREAT) ? orig_open(path, flags, (mode_t)va_arg(args, int)) : orig_open(path, flags);
     va_end(args);
     return result;
 }
@@ -122,7 +124,7 @@ static int hide_openat(int fd, const char *path, int flags, ...)
     if (should_hide_at(fd, path)) return hidden_errno();
     va_list args;
     va_start(args, flags);
-    int result = (flags & O_CREAT) ? orig_openat(fd, path, flags, va_arg(args, mode_t)) : orig_openat(fd, path, flags);
+    int result = (flags & O_CREAT) ? orig_openat(fd, path, flags, (mode_t)va_arg(args, int)) : orig_openat(fd, path, flags);
     va_end(args);
     return result;
 }
@@ -283,7 +285,7 @@ static int hide_proc_pidpath(int pid, void *buffer, uint32_t buffersize)
 static int hide_proc_listpids(uint32_t type, uint32_t typeinfo, void *buffer, int buffersize)
 {
     int result = orig_proc_listpids(type, typeinfo, buffer, buffersize);
-    if (result <= 0 || !buffer || !guaos_rules_should_hide_environment()) return result;
+    if (result <= 0 || !buffer || buffersize <= 0 || !guaos_rules_should_hide_environment()) return result;
     size_t bytes = result < buffersize ? (size_t)result : (size_t)buffersize;
     size_t count = bytes / sizeof(pid_t);
     pid_t *pids = buffer;

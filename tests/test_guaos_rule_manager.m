@@ -1,7 +1,9 @@
 #import <Foundation/Foundation.h>
 #include <assert.h>
 #include <sys/stat.h>
+#define LSApplicationWorkspace GuaOSTestApplicationWorkspace
 #include "../Application/Dopamine/Jailbreak/DOGuaOSRuleManager.m"
+#undef LSApplicationWorkspace
 
 static NSString *testRoot;
 static BOOL testJailbroken;
@@ -10,7 +12,7 @@ static NSUInteger unsandboxCalls;
 
 char *get_jbroot(void)
 {
-    return (char *)testRoot.fileSystemRepresentation;
+    return (char *)testRoot.UTF8String;
 }
 
 #pragma clang diagnostic push
@@ -28,7 +30,7 @@ char *get_jbroot(void)
 - (void)runUnsandboxed:(void (^)(void))block { unsandboxCalls++; block(); }
 @end
 
-@implementation LSApplicationWorkspace
+@implementation GuaOSTestApplicationWorkspace
 + (instancetype)defaultWorkspace { return nil; }
 @end
 #pragma clang diagnostic pop
@@ -85,12 +87,17 @@ int main(void)
         testRoot = nil;
         GuaOSTestRuleManager *fallback = make_manager(preferences);
         assert([fallback.runtimeConfigPath isEqualToString:@"/var/jb/basebin/config.plist"]);
+        assert([fallback isHiddenPath:"/var/jb/bin/test"]);
+        assert(![fallback isHiddenPath:"/ordinary"]);
         testRoot = @"";
         assert([fallback.runtimeConfigPath isEqualToString:@"/var/jb/basebin/config.plist"]);
+        assert(![fallback isHiddenPath:"/ordinary"]);
 
         testRoot = firstRoot;
         testJailbroken = YES;
         GuaOSTestRuleManager *manager = make_manager(preferences);
+        assert([manager isHiddenPath:[firstRoot stringByAppendingPathComponent:@"bin/test"].fileSystemRepresentation]);
+        assert(![manager isHiddenPath:[firstRoot stringByAppendingString:@"-other"].fileSystemRepresentation]);
         NSString *firstRuntime = manager.runtimeConfigPath;
         make_directory(firstRuntime.stringByDeletingLastPathComponent);
         assert([@{@"Preserved": @"first"} writeToFile:firstRuntime atomically:YES]);

@@ -24,6 +24,12 @@ static NSString * const kRuntimeEnvironmentKey = @"AppHideEnvironment";
 static NSString * const kRuntimeNoInjectKey = @"AppHideNoInject";
 static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
 
+static NSString *GuaOSCurrentJailbreakRoot(void)
+{
+    const char *root = get_jbroot();
+    return root && root[0] ? [NSString stringWithUTF8String:root] : nil;
+}
+
 @interface DOGuaOSRuleManager ()
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *appRules;
 @property (nonatomic, strong) NSMutableOrderedSet<NSString *> *bundleNoInjectRules;
@@ -71,7 +77,7 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
 
 - (NSString *)runtimeConfigPath
 {
-    NSString *root = JBROOT_PATH(@"");
+    NSString *root = GuaOSCurrentJailbreakRoot();
     return root.length > 0 ? [root stringByAppendingPathComponent:@"basebin/config.plist"] :
         @"/var/jb/basebin/config.plist";
 }
@@ -227,7 +233,7 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
                 @"/var/mobile/Library/Preferences/.GuaOSInjectionRules.plist",
             ]];
             [hiddenPaths addObjectsFromArray:[existingRuntime[kRuntimeHiddenPathsKey] isKindOfClass:[NSArray class]] ? existingRuntime[kRuntimeHiddenPathsKey] : @[]];
-            NSString *jailbreakRoot = JBROOT_PATH(@"");
+            NSString *jailbreakRoot = GuaOSCurrentJailbreakRoot();
             if (jailbreakRoot.length > 0) [hiddenPaths addObject:jailbreakRoot];
             runtime[kRuntimeHiddenPathsKey] = hiddenPaths.array;
             [paths addObject:runtimeConfigPath];
@@ -364,7 +370,7 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
     for (NSString *prefix in hiddenPrefixes) {
         if ([candidate isEqualToString:prefix] || [candidate hasPrefix:[prefix stringByAppendingString:@"/"]]) return YES;
     }
-    NSString *jailbreakRoot = JBROOT_PATH(@"");
+    NSString *jailbreakRoot = GuaOSCurrentJailbreakRoot();
     return jailbreakRoot.length > 0 &&
         ([candidate isEqualToString:jailbreakRoot] || [candidate hasPrefix:[jailbreakRoot stringByAppendingString:@"/"]]);
 }

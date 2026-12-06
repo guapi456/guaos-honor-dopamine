@@ -18,8 +18,6 @@
 @implementation DOGuaOSInstalledApp
 @end
 
-static NSString * const kAppHideEnvironmentKey = @"HideEnvironment";
-static NSString * const kAppHideNoInjectKey = @"HideNoInject";
 static NSString * const kRuntimeEnvironmentKey = @"AppHideEnvironment";
 static NSString * const kRuntimeNoInjectKey = @"AppHideNoInject";
 static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
@@ -28,6 +26,11 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *appRules;
 @property (nonatomic, strong) NSMutableOrderedSet<NSString *> *bundleNoInjectRules;
 - (instancetype)initPrivate;
+- (void)terminateApplicationsForBundleIdentifiers:(NSSet<NSString *> *)bundleIdentifiers;
+@end
+
+@interface UIImage (GuaOSApplicationIcon)
++ (UIImage *)_applicationIconImageForBundleIdentifier:(NSString *)bundleIdentifier format:(int)format scale:(CGFloat)scale;
 @end
 
 @implementation DOGuaOSRuleManager
@@ -64,6 +67,7 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
 - (void)loadRules
 {
     NSDictionary *hide = [NSDictionary dictionaryWithContentsOfFile:self.appHideRulesPath];
+    if (![hide isKindOfClass:NSDictionary.class]) hide = @{};
     [hide enumerateKeysAndObjectsUsingBlock:^(NSString *key, NSNumber *value, BOOL *stop) {
         if ([key isKindOfClass:[NSString class]] && [value respondsToSelector:@selector(unsignedIntegerValue)]) {
             self.appRules[key] = @([value unsignedIntegerValue] & (DOGuaOSAppHideModeEnvironment | DOGuaOSAppHideModeNoInject));
@@ -100,6 +104,9 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
         }
         app.displayName = localizedName.length > 0 ? localizedName : bundleIdentifier;
         app.bundleURL = proxy.bundleURL;
+        if ([UIImage respondsToSelector:@selector(_applicationIconImageForBundleIdentifier:format:scale:)]) {
+            app.icon = [UIImage _applicationIconImageForBundleIdentifier:bundleIdentifier format:0 scale:UIScreen.mainScreen.scale];
+        }
         [result addObject:app];
     }];
     [result sortUsingComparator:^NSComparisonResult(DOGuaOSInstalledApp *a, DOGuaOSInstalledApp *b) {
@@ -115,9 +122,11 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
     return mode;
 }
 
-- (void)setMode:(DOGuaOSAppHideMode)mode forBundleIdentifier:(NSString *)bundleIdentifier
+- (BOOL)setMode:(DOGuaOSAppHideMode)mode forBundleIdentifier:(NSString *)bundleIdentifier error:(NSError **)error
 {
-    if (bundleIdentifier.length == 0) return;
+    if (bundleIdentifier.length == 0) return NO;
+    NSMutableDictionary *previousRules = self.appRules.mutableCopy;
+    NSMutableOrderedSet *previousNoInject = self.bundleNoInjectRules.mutableCopy;
     mode &= (DOGuaOSAppHideModeEnvironment | DOGuaOSAppHideModeNoInject);
     if (mode == DOGuaOSAppHideModeNone) {
         [self.appRules removeObjectForKey:bundleIdentifier];
@@ -128,13 +137,13 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
         if (mode & DOGuaOSAppHideModeNoInject) [self.bundleNoInjectRules addObject:bundleIdentifier];
         else [self.bundleNoInjectRules removeObject:bundleIdentifier];
     }
-    [self persistRules:nil];
-    [self terminateAffectedApplications];
-}
-
-- (void)removeRuleForBundleIdentifier:(NSString *)bundleIdentifier
-{
-    [self setMode:DOGuaOSAppHideModeNone forBundleIdentifier:bundleIdentifier];
+    if (![self persistRules:error]) {
+        self.appRules = previousRules;
+        self.bundleNoInjectRules = previousNoInject;
+        return NO;
+    }
+    [self terminateApplicationsForBundleIdentifiers:[NSSet setWithObject:bundleIdentifier]];
+    return YES;
 }
 
 - (NSArray<NSString *> *)noInjectBundleIdentifiers
@@ -142,8 +151,10 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
     return self.bundleNoInjectRules.array;
 }
 
-- (void)setNoInjectBundleIdentifiers:(NSArray<NSString *> *)bundleIdentifiers
+- (BOOL)setNoInjectBundleIdentifiers:(NSArray<NSString *> *)bundleIdentifiers error:(NSError **)error
 {
+    NSMutableDictionary *previousRules = self.appRules.mutableCopy;
+    NSMutableOrderedSet *previousNoInject = self.bundleNoInjectRules.mutableCopy;
     [self.bundleNoInjectRules removeAllObjects];
     for (NSString *bundleIdentifier in bundleIdentifiers) {
         if (![bundleIdentifier isKindOfClass:[NSString class]]) continue;
@@ -158,8 +169,15 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
         if (mode == DOGuaOSAppHideModeNone) [self.appRules removeObjectForKey:bundleIdentifier];
         else self.appRules[bundleIdentifier] = @(mode);
     }
-    [self persistRules:nil];
-    [self terminateAffectedApplications];
+    if (![self persistRules:error]) {
+        self.appRules = previousRules;
+        self.bundleNoInjectRules = previousNoInject;
+        return NO;
+    }
+    NSMutableSet *affected = [NSMutableSet setWithArray:previousNoInject.array];
+    [affected addObjectsFromArray:self.bundleNoInjectRules.array];
+    [self terminateApplicationsForBundleIdentifiers:affected];
+    return YES;
 }
 
 - (BOOL)persistRules:(NSError **)error
@@ -173,11 +191,10 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
     }
 
     __block BOOL ok = NO;
+    __block NSError *writeError = nil;
     void (^writeRules)(void) = ^{
-        [self ensureParentDirectoryForPath:self.appHideRulesPath];
-        [self ensureParentDirectoryForPath:self.injectionRulesPath];
-        BOOL localOK = [hideRules writeToFile:self.appHideRulesPath atomically:YES];
-        localOK = localOK && [self.bundleNoInjectRules.array writeToFile:self.injectionRulesPath atomically:YES];
+        NSMutableArray<NSString *> *paths = [NSMutableArray arrayWithArray:@[self.appHideRulesPath, self.injectionRulesPath]];
+        NSMutableArray *objects = [NSMutableArray arrayWithArray:@[hideRules, self.bundleNoInjectRules.array]];
         if ([DOEnvironmentManager sharedManager].isJailbroken || geteuid() == 0) {
             NSDictionary *existingRuntime = [NSDictionary dictionaryWithContentsOfFile:self.runtimeConfigPath];
             NSMutableDictionary *runtime = existingRuntime.mutableCopy ?: [NSMutableDictionary dictionary];
@@ -196,10 +213,38 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
             NSString *jailbreakRoot = JBROOT_PATH(@"");
             if (jailbreakRoot.length > 0) [hiddenPaths addObject:jailbreakRoot];
             runtime[kRuntimeHiddenPathsKey] = hiddenPaths.array;
-            [self ensureParentDirectoryForPath:self.runtimeConfigPath];
-            localOK = localOK && [runtime writeToFile:self.runtimeConfigPath atomically:YES];
+            [paths addObject:self.runtimeConfigPath];
+            [objects addObject:runtime];
         }
-        ok = localOK;
+        NSMutableArray *encoded = [NSMutableArray array];
+        NSMutableArray *previous = [NSMutableArray array];
+        for (NSUInteger i = 0; i < paths.count; i++) {
+            NSData *data = [NSPropertyListSerialization dataWithPropertyList:objects[i] format:NSPropertyListBinaryFormat_v1_0 options:0 error:&writeError];
+            if (!data) return;
+            [encoded addObject:data];
+            [previous addObject:[NSData dataWithContentsOfFile:paths[i]] ?: NSNull.null];
+        }
+        for (NSUInteger i = 0; i < paths.count; i++) {
+            NSString *parent = paths[i].stringByDeletingLastPathComponent;
+            BOOL saved = [[NSFileManager defaultManager] createDirectoryAtPath:parent withIntermediateDirectories:YES attributes:nil error:&writeError] &&
+                [encoded[i] writeToFile:paths[i] options:NSDataWritingAtomic error:&writeError];
+            if (!saved) {
+                // The runtime config is the final commit point. Restore earlier
+                // preference writes before reporting an unsuccessful edit.
+                for (NSUInteger j = 0; j < i; j++) {
+                    NSError *rollbackError = nil;
+                    BOOL restored = previous[j] == NSNull.null ?
+                        [[NSFileManager defaultManager] removeItemAtPath:paths[j] error:&rollbackError] :
+                        [previous[j] writeToFile:paths[j] options:NSDataWritingAtomic error:&rollbackError];
+                    if (!restored) {
+                        NSLog(@"[GuaOS] rule rollback failed at %@: %@", paths[j], rollbackError);
+                        writeError = rollbackError;
+                    }
+                }
+                return;
+            }
+        }
+        ok = YES;
     };
     if ([DOEnvironmentManager sharedManager].isJailbroken || geteuid() == 0) {
         [[DOEnvironmentManager sharedManager] runAsRoot:^{
@@ -210,23 +255,18 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
     }
 
     if (!ok && error) {
-        *error = [NSError errorWithDomain:@"GuaOSRules" code:errno userInfo:@{
+        *error = writeError ?: [NSError errorWithDomain:@"GuaOSRules" code:EIO userInfo:@{
             NSLocalizedDescriptionKey: @"无法保存 GuaOS 隐藏规则",
         }];
     }
     return ok;
 }
 
-- (void)ensureParentDirectoryForPath:(NSString *)path
+- (void)terminateApplicationsForBundleIdentifiers:(NSSet<NSString *> *)bundleIdentifiers
 {
-    NSString *parent = path.stringByDeletingLastPathComponent;
-    [[NSFileManager defaultManager] createDirectoryAtPath:parent withIntermediateDirectories:YES attributes:nil error:nil];
-}
-
-- (void)terminateAffectedApplications
-{
-    NSArray<NSString *> *bundleIdentifiers = self.appRules.allKeys;
-    if (bundleIdentifiers.count == 0 && self.bundleNoInjectRules.count == 0) return;
+    if (bundleIdentifiers.count == 0 || ![DOEnvironmentManager sharedManager].isJailbroken) return;
+    [[DOEnvironmentManager sharedManager] runAsRoot:^{
+    [[DOEnvironmentManager sharedManager] runUnsandboxed:^{
 
     int requiredBytes = proc_listpids(PROC_ALL_PIDS, 0, NULL, 0);
     if (requiredBytes <= 0) return;
@@ -256,11 +296,13 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
         if (proc_pidpath(pid, path, sizeof(path)) <= 0) continue;
         NSString *bundleIdentifier = [self bundleIdentifierForExecutablePath:[NSString stringWithUTF8String:path]];
         if (bundleIdentifier.length > 0 &&
-            ([bundleIdentifiers containsObject:bundleIdentifier] || [self.bundleNoInjectRules containsObject:bundleIdentifier])) {
+            [bundleIdentifiers containsObject:bundleIdentifier]) {
             kill(pid, SIGKILL);
         }
     }
     free(pids);
+    }];
+    }];
 }
 
 - (NSString *)bundleIdentifierForExecutablePath:(NSString *)path

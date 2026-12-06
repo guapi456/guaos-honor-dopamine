@@ -84,21 +84,33 @@
     DOGuaOSInstalledApp *app = self.filteredApps[indexPath.row];
     DOGuaOSAppHideMode mode = [[DOGuaOSRuleManager sharedManager] modeForBundleIdentifier:app.bundleIdentifier];
     cell.textLabel.text = app.displayName;
-    cell.detailTextLabel.text = app.bundleIdentifier;
+    NSString *state = (mode & DOGuaOSAppHideModeNoInject) ? @"完全不注入" :
+        ((mode & DOGuaOSAppHideModeEnvironment) ? @"隐藏环境" : @"未启用");
+    cell.detailTextLabel.text = [NSString stringWithFormat:@"%@ · %@", app.bundleIdentifier, state];
+    cell.detailTextLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
+    cell.imageView.image = app.icon;
     UISwitch *toggle = (UISwitch *)cell.accessoryView;
     toggle.accessibilityIdentifier = app.bundleIdentifier;
-    toggle.on = (mode & DOGuaOSAppHideModeEnvironment) != 0;
+    toggle.on = mode != DOGuaOSAppHideModeNone;
     cell.accessibilityIdentifier = app.bundleIdentifier;
     return cell;
 }
 
 - (void)environmentSwitchChanged:(UISwitch *)sender
 {
-    DOGuaOSRuleManager *rules = [DOGuaOSRuleManager sharedManager];
-    DOGuaOSAppHideMode mode = [rules modeForBundleIdentifier:sender.accessibilityIdentifier];
-    if (sender.on) mode = DOGuaOSAppHideModeEnvironment;
-    else mode &= ~DOGuaOSAppHideModeEnvironment;
-    [rules setMode:mode forBundleIdentifier:sender.accessibilityIdentifier];
+    DOGuaOSAppHideMode mode = sender.on ? DOGuaOSAppHideModeEnvironment : DOGuaOSAppHideModeNone;
+    [self saveMode:mode bundleIdentifier:sender.accessibilityIdentifier];
+}
+
+- (void)saveMode:(DOGuaOSAppHideMode)mode bundleIdentifier:(NSString *)bundleIdentifier
+{
+    NSError *error = nil;
+    if (![[DOGuaOSRuleManager sharedManager] setMode:mode forBundleIdentifier:bundleIdentifier error:&error]) {
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"保存失败" message:error.localizedDescription preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:@"确定" style:UIAlertActionStyleDefault handler:nil]];
+        [self presentViewController:alert animated:YES completion:nil];
+    }
+    [self.tableView reloadData];
 }
 
 - (void)handleLongPress:(UILongPressGestureRecognizer *)recognizer
@@ -116,20 +128,17 @@
     [menu addAction:[UIAlertAction actionWithTitle:(currentMode & DOGuaOSAppHideModeEnvironment) ? @"隐藏越狱环境 ✓" : @"隐藏越狱环境"
                                              style:UIAlertActionStyleDefault
                                            handler:^(__unused UIAlertAction *action) {
-        [rules setMode:DOGuaOSAppHideModeEnvironment forBundleIdentifier:bundleIdentifier];
-        [self.tableView reloadData];
+        [self saveMode:DOGuaOSAppHideModeEnvironment bundleIdentifier:bundleIdentifier];
     }]];
     [menu addAction:[UIAlertAction actionWithTitle:(currentMode & DOGuaOSAppHideModeNoInject) ? @"完全不注入 ✓" : @"完全不注入"
                                              style:UIAlertActionStyleDefault
                                            handler:^(__unused UIAlertAction *action) {
-        [rules setMode:DOGuaOSAppHideModeNoInject forBundleIdentifier:bundleIdentifier];
-        [self.tableView reloadData];
+        [self saveMode:DOGuaOSAppHideModeNoInject bundleIdentifier:bundleIdentifier];
     }]];
     [menu addAction:[UIAlertAction actionWithTitle:@"清除规则"
                                              style:UIAlertActionStyleDestructive
                                            handler:^(__unused UIAlertAction *action) {
-        [rules removeRuleForBundleIdentifier:bundleIdentifier];
-        [self.tableView reloadData];
+        [self saveMode:DOGuaOSAppHideModeNone bundleIdentifier:bundleIdentifier];
     }]];
     [menu addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
     if (menu.popoverPresentationController) {

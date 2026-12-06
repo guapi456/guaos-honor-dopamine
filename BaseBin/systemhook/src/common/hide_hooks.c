@@ -7,6 +7,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <errno.h>
+#include <limits.h>
+#include <unistd.h>
 #include <string.h>
 #include <sys/mount.h>
 #include <sys/proc.h>
@@ -19,6 +21,7 @@ static int (*orig_stat)(const char *, struct stat *);
 static int (*orig_lstat)(const char *, struct stat *);
 static int (*orig_fstatat)(int, const char *, struct stat *, int);
 static int (*orig_access)(const char *, int);
+static int (*orig_faccessat)(int, const char *, int, int);
 static int (*orig_open)(const char *, int, ...);
 static int (*orig_openat)(int, const char *, int, ...);
 static FILE *(*orig_fopen)(const char *, const char *);
@@ -60,6 +63,20 @@ static bool should_hide_path(const char *path)
     return guaos_rules_should_hide_environment() && guaos_rules_path_hidden(path);
 }
 
+static bool should_hide_at(int fd, const char *path)
+{
+    if (!path || !guaos_rules_should_hide_environment()) return false;
+    if (path[0] == '/') return guaos_rules_path_hidden(path);
+    char parent[PATH_MAX], absolute[PATH_MAX];
+    if (fd == AT_FDCWD) {
+        if (!getcwd(parent, sizeof(parent))) return false;
+    } else if (fcntl(fd, F_GETPATH, parent) != 0) {
+        return false;
+    }
+    int length = snprintf(absolute, sizeof(absolute), "%s/%s", parent, path);
+    return length >= 0 && (size_t)length < sizeof(absolute) && guaos_rules_path_hidden(absolute);
+}
+
 static int hide_stat(const char *path, struct stat *st)
 {
     if (should_hide_path(path)) return hidden_errno();
@@ -74,7 +91,7 @@ static int hide_lstat(const char *path, struct stat *st)
 
 static int hide_fstatat(int fd, const char *path, struct stat *st, int flags)
 {
-    if (should_hide_path(path)) return hidden_errno();
+    if (should_hide_at(fd, path)) return hidden_errno();
     return orig_fstatat(fd, path, st, flags);
 }
 
@@ -82,6 +99,12 @@ static int hide_access(const char *path, int mode)
 {
     if (should_hide_path(path)) return hidden_errno();
     return orig_access(path, mode);
+}
+
+static int hide_faccessat(int fd, const char *path, int mode, int flags)
+{
+    if (should_hide_at(fd, path)) return hidden_errno();
+    return orig_faccessat(fd, path, mode, flags);
 }
 
 static int hide_open(const char *path, int flags, ...)
@@ -96,7 +119,7 @@ static int hide_open(const char *path, int flags, ...)
 
 static int hide_openat(int fd, const char *path, int flags, ...)
 {
-    if (should_hide_path(path)) return hidden_errno();
+    if (should_hide_at(fd, path)) return hidden_errno();
     va_list args;
     va_start(args, flags);
     int result = (flags & O_CREAT) ? orig_openat(fd, path, flags, va_arg(args, mode_t)) : orig_openat(fd, path, flags);
@@ -133,8 +156,7 @@ static struct dirent *hide_readdir(DIR *dir)
     struct dirent *entry;
     while ((entry = orig_readdir(dir)) != NULL) {
         if (guaos_rules_should_hide_environment()) {
-            if (!strcmp(entry->d_name, "systemhook.dylib") || !strcmp(entry->d_name, "TweakLoader.dylib") ||
-                !strcmp(entry->d_name, "jbctl") || !strcmp(entry->d_name, "opainject")) continue;
+            if (should_hide_at(dirfd(dir), entry->d_name)) continue;
         }
         return entry;
     }
@@ -210,7 +232,8 @@ static int hide_getfsstat(struct statfs *buf, int bufsize, int flags)
 {
     int result = orig_getfsstat(buf, bufsize, flags);
     if (result <= 0 || !buf || !guaos_rules_should_hide_environment()) return result;
-    int count = result;
+    int capacity = bufsize > 0 ? bufsize / (int)sizeof(*buf) : 0;
+    int count = result < capacity ? result : capacity;
     int kept = 0;
     for (int i = 0; i < count; i++) {
         if (guaos_rules_path_hidden(buf[i].f_mntonname)) continue;
@@ -261,7 +284,8 @@ static int hide_proc_listpids(uint32_t type, uint32_t typeinfo, void *buffer, in
 {
     int result = orig_proc_listpids(type, typeinfo, buffer, buffersize);
     if (result <= 0 || !buffer || !guaos_rules_should_hide_environment()) return result;
-    size_t count = (size_t)result / sizeof(pid_t);
+    size_t bytes = result < buffersize ? (size_t)result : (size_t)buffersize;
+    size_t count = bytes / sizeof(pid_t);
     pid_t *pids = buffer;
     size_t kept = 0;
     for (size_t i = 0; i < count; i++) {
@@ -280,6 +304,7 @@ void guaos_install_hide_hooks(void)
     orig_lstat = lstat;
     orig_fstatat = fstatat;
     orig_access = access;
+    orig_faccessat = faccessat;
     orig_open = open;
     orig_openat = openat;
     orig_fopen = fopen;
@@ -301,6 +326,7 @@ void guaos_install_hide_hooks(void)
     litehook_rebind_symbol(LITEHOOK_REBIND_GLOBAL, lstat, hide_lstat, NULL);
     litehook_rebind_symbol(LITEHOOK_REBIND_GLOBAL, fstatat, hide_fstatat, NULL);
     litehook_rebind_symbol(LITEHOOK_REBIND_GLOBAL, access, hide_access, NULL);
+    litehook_rebind_symbol(LITEHOOK_REBIND_GLOBAL, faccessat, hide_faccessat, NULL);
     litehook_rebind_symbol(LITEHOOK_REBIND_GLOBAL, open, hide_open, NULL);
     litehook_rebind_symbol(LITEHOOK_REBIND_GLOBAL, openat, hide_openat, NULL);
     litehook_rebind_symbol(LITEHOOK_REBIND_GLOBAL, fopen, hide_fopen, NULL);

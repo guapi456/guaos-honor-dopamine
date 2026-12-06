@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+output="$(mktemp -d)"
+trap 'rm -rf "$output"' EXIT
+clang -Wall -Wextra -Werror -Wno-unused-parameter -DGUAOS_RULES_TEST \
+    -IBaseBin/_external/include tests/test_guaos_rules.m \
+    BaseBin/systemhook/src/common/guaos_rules.c -framework Foundation \
+    -o "$output/test_guaos_rules"
+"$output/test_guaos_rules"
+"$output/test_guaos_rules" extension
+"$output/test_guaos_rules" disabled

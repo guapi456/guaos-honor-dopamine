@@ -361,20 +361,43 @@ typedef NS_ENUM(NSInteger, JBErrorCode) {
 struct boomerang_info {
     mach_port_t serverPort;
     dispatch_semaphore_t boomerangDone;
+    bool completed;
 };
 
-void *boomerang_server(struct boomerang_info *info)
+static void *boomerang_server(void *context)
 {
+    struct boomerang_info *info = context;
     while (true) {
         xpc_object_t xdict = nil;
-        if (!xpc_pipe_receive(info->serverPort, &xdict)) {
-            if (jbserver_received_boomerang_xpc_message(&gBoomerangServer, xdict) == JBS_BOOMERANG_DONE) {
-                dispatch_semaphore_signal(info->boomerangDone);
-                break;
-            }
+        if (xpc_pipe_receive(info->serverPort, &xdict) != 0) break;
+        if (jbserver_received_boomerang_xpc_message(&gBoomerangServer, xdict) == JBS_BOOMERANG_DONE) {
+            info->completed = true;
+            break;
         }
     }
+    dispatch_semaphore_signal(info->boomerangDone);
     return NULL;
+}
+
+static int GuaOSWaitForChild(pid_t pid, unsigned timeout, int *status)
+{
+    struct timespec deadline;
+    clock_gettime(CLOCK_MONOTONIC, &deadline);
+    deadline.tv_sec += timeout;
+    for (;;) {
+        pid_t result = waitpid(pid, status, WNOHANG);
+        if (result == pid) return 0;
+        if (result < 0 && errno != EINTR) return errno;
+        struct timespec now;
+        clock_gettime(CLOCK_MONOTONIC, &now);
+        if (now.tv_sec > deadline.tv_sec ||
+            (now.tv_sec == deadline.tv_sec && now.tv_nsec >= deadline.tv_nsec)) {
+            kill(pid, SIGKILL);
+            while (waitpid(pid, status, 0) < 0 && errno == EINTR) {}
+            return ETIMEDOUT;
+        }
+        usleep(100000);
+    }
 }
 
 - (NSError *)injectLaunchdHook
@@ -389,77 +412,97 @@ void *boomerang_server(struct boomerang_info *info)
     }
     // Host a boomerang server that will be used by launchdhook to get the jailbreak primitives from this app
     mach_port_t serverPort = MACH_PORT_NULL;
-    mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE, &serverPort);
-    mach_port_insert_right(mach_task_self(), serverPort, serverPort, MACH_MSG_TYPE_MAKE_SEND);
+    kern_return_t kr = mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE, &serverPort);
+    if (kr == KERN_SUCCESS) {
+        kr = mach_port_insert_right(mach_task_self(), serverPort, serverPort, MACH_MSG_TYPE_MAKE_SEND);
+    }
+    if (kr != KERN_SUCCESS) {
+        if (serverPort != MACH_PORT_NULL) mach_port_destroy(mach_task_self(), serverPort);
+        return [NSError errorWithDomain:JBErrorDomain code:JBErrorCodeFailedLaunchdInjection userInfo:@{
+            NSLocalizedDescriptionKey : [NSString stringWithFormat:@"Creating boomerang port failed: %d", kr]
+        }];
+    }
     
     struct boomerang_info info;
     info.serverPort = serverPort;
     info.boomerangDone = dispatch_semaphore_create(0);
+    info.completed = false;
     
     pthread_t boomerangThread;
-    pthread_create(&boomerangThread, NULL, (void *(*)(void *))boomerang_server, &info);
-    pthread_detach(boomerangThread);
+    int threadError = pthread_create(&boomerangThread, NULL, boomerang_server, &info);
+    if (threadError != 0) {
+        mach_port_destroy(mach_task_self(), serverPort);
+        return [NSError errorWithDomain:JBErrorDomain code:JBErrorCodeFailedLaunchdInjection userInfo:@{
+            NSLocalizedDescriptionKey : [NSString stringWithFormat:@"Starting boomerang server failed: %d", threadError]
+        }];
+    }
+    // Destroying the receive right interrupts xpc_pipe_receive. Join on every
+    // return path before the stack-owned info and semaphore can go away.
+    void (^stopServer)(void) = ^{
+        mach_port_destroy(mach_task_self(), serverPort);
+        pthread_join(boomerangThread, NULL);
+    };
 
     // Stash port to server in launchd's initPorts[2]
     // Since we don't have the neccessary entitlements, we need to do it over jbctl
     posix_spawnattr_t attr;
-    posix_spawnattr_init(&attr);
-    posix_spawnattr_set_registered_ports_np(&attr, (mach_port_t[]){MACH_PORT_NULL, MACH_PORT_NULL, serverPort}, 3);
+    int attrError = posix_spawnattr_init(&attr);
+    if (attrError == 0) {
+        attrError = posix_spawnattr_set_registered_ports_np(&attr, (mach_port_t[]){MACH_PORT_NULL, MACH_PORT_NULL, serverPort}, 3);
+        if (attrError != 0) posix_spawnattr_destroy(&attr);
+    }
+    if (attrError != 0) {
+        stopServer();
+        return [NSError errorWithDomain:JBErrorDomain code:JBErrorCodeFailedLaunchdInjection userInfo:@{
+            NSLocalizedDescriptionKey : [NSString stringWithFormat:@"Preparing jbctl spawn failed: %d", attrError]
+        }];
+    }
     pid_t spawnedPid = 0;
     const char *jbctlPath = JBROOT_PATH("/basebin/jbctl");
     int spawnError = posix_spawn(&spawnedPid, jbctlPath, NULL, &attr, (char *const *)(const char *[]){ jbctlPath, "internal", "launchd_stash_port", NULL }, NULL);
     if (spawnError != 0) {
         NSLog(@"[GuaOS][launchd] jbctl spawn failed: %d", spawnError);
         posix_spawnattr_destroy(&attr);
+        stopServer();
         return [NSError errorWithDomain:JBErrorDomain code:JBErrorCodeFailedLaunchdInjection userInfo:@{NSLocalizedDescriptionKey : [NSString stringWithFormat:@"Spawning jbctl failed with error code %d", spawnError]}];
     }
     posix_spawnattr_destroy(&attr);
     int status = 0;
-    struct timespec jbctlDeadline;
-    clock_gettime(CLOCK_MONOTONIC, &jbctlDeadline);
-    jbctlDeadline.tv_sec += 20;
-    BOOL jbctlFinished = NO;
-    while (!jbctlFinished) {
-        pid_t waitResult = waitpid(spawnedPid, &status, WNOHANG);
-        if (waitResult == spawnedPid) {
-            jbctlFinished = YES;
-        } else if (waitResult == -1 && errno != EINTR) {
-            NSLog(@"[GuaOS][launchd] jbctl waitpid failed: %d", errno);
-            kill(spawnedPid, SIGKILL);
-            return [NSError errorWithDomain:JBErrorDomain code:JBErrorCodeFailedLaunchdInjection userInfo:@{NSLocalizedDescriptionKey : [NSString stringWithFormat:@"Waiting for jbctl failed: %d", errno]}];
-        } else {
-            struct timespec now;
-            clock_gettime(CLOCK_MONOTONIC, &now);
-            if (now.tv_sec > jbctlDeadline.tv_sec ||
-                (now.tv_sec == jbctlDeadline.tv_sec && now.tv_nsec >= jbctlDeadline.tv_nsec)) {
-                NSLog(@"[GuaOS][launchd] jbctl timed out after 20 seconds");
-                kill(spawnedPid, SIGKILL);
-                waitpid(spawnedPid, &status, 0);
-                return [NSError errorWithDomain:JBErrorDomain code:JBErrorCodeFailedLaunchdInjection userInfo:@{NSLocalizedDescriptionKey : @"jbctl launchd_stash_port timed out after 20 seconds"}];
-            }
-            usleep(100000);
-        }
+    int waitError = GuaOSWaitForChild(spawnedPid, 20, &status);
+    if (waitError != 0) {
+        stopServer();
+        return [NSError errorWithDomain:JBErrorDomain code:JBErrorCodeFailedLaunchdInjection userInfo:@{
+            NSLocalizedDescriptionKey : [NSString stringWithFormat:@"Waiting for jbctl failed (20s limit): %s", strerror(waitError)]
+        }];
     }
     if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
         int exitCode = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
         NSLog(@"[GuaOS][launchd] jbctl exited with status %d", exitCode);
+        stopServer();
         return [NSError errorWithDomain:JBErrorDomain code:JBErrorCodeFailedLaunchdInjection userInfo:@{NSLocalizedDescriptionKey : [NSString stringWithFormat:@"jbctl launchd_stash_port failed with status %d", exitCode]}];
     }
 
     // Inject launchdhook.dylib into launchd via opainject
-    int r = exec_cmd(JBROOT_PATH("/basebin/opainject"), "1", JBROOT_PATH("/basebin/launchdhook.dylib"), NULL);
+    const char *injectPath = JBROOT_PATH("/basebin/opainject");
+    pid_t injectPid = 0;
+    int r = posix_spawn(&injectPid, injectPath, NULL, NULL,
+        (char *const[]){(char *)injectPath, "1", JBROOT_PATH("/basebin/launchdhook.dylib"), NULL}, NULL);
+    if (r == 0) {
+        r = GuaOSWaitForChild(injectPid, 30, &status);
+        if (r == 0) r = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+    }
     NSLog(@"[GuaOS][launchd] opainject returned %d", r);
     if (r != 0) {
+        stopServer();
         return [NSError errorWithDomain:JBErrorDomain code:JBErrorCodeFailedLaunchdInjection userInfo:@{NSLocalizedDescriptionKey : [NSString stringWithFormat:@"opainject failed with error code %d", r]}];
     }
 
     long boomerangResult = dispatch_semaphore_wait(info.boomerangDone, dispatch_time(DISPATCH_TIME_NOW, 40 * NSEC_PER_SEC));
-    if (boomerangResult != 0) {
+    stopServer();
+    if (boomerangResult != 0 || !info.completed) {
         NSLog(@"[GuaOS][launchd] boomerang handshake timed out after 40 seconds");
-        mach_port_deallocate(mach_task_self(), serverPort);
-        return [NSError errorWithDomain:JBErrorDomain code:JBErrorCodeFailedLaunchdInjection userInfo:@{NSLocalizedDescriptionKey : @"launchdhook boomerang handshake timed out after 40 seconds"}];
+        return [NSError errorWithDomain:JBErrorDomain code:JBErrorCodeFailedLaunchdInjection userInfo:@{NSLocalizedDescriptionKey : @"launchdhook boomerang handshake failed or exceeded the 40 second limit"}];
     }
-    mach_port_deallocate(mach_task_self(), serverPort);
     NSLog(@"[GuaOS][launchd] injection and boomerang handshake completed");
 
     return nil;

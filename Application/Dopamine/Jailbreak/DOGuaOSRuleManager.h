@@ -30,16 +30,14 @@ typedef NS_OPTIONS(NSUInteger, DOGuaOSAppHideMode) {
 
 - (NSArray<DOGuaOSInstalledApp *> *)installedApplications;
 - (DOGuaOSAppHideMode)modeForBundleIdentifier:(NSString *)bundleIdentifier;
-- (void)setMode:(DOGuaOSAppHideMode)mode forBundleIdentifier:(NSString *)bundleIdentifier;
-- (void)removeRuleForBundleIdentifier:(NSString *)bundleIdentifier;
+- (BOOL)setMode:(DOGuaOSAppHideMode)mode forBundleIdentifier:(NSString *)bundleIdentifier error:(NSError * _Nullable * _Nullable)error;
 - (NSArray<NSString *> *)noInjectBundleIdentifiers;
-- (void)setNoInjectBundleIdentifiers:(NSArray<NSString *> *)bundleIdentifiers;
+- (BOOL)setNoInjectBundleIdentifiers:(NSArray<NSString *> *)bundleIdentifiers error:(NSError * _Nullable * _Nullable)error;
 
 /// Flushes both plist files and the rootless runtime config consumed by launchdhook/systemhook.
 - (BOOL)persistRules:(NSError * _Nullable * _Nullable)error;
 /// Applies the current config to the running process table. The next launch is still required
 /// for a process whose injection state has already been decided.
-- (void)terminateAffectedApplications;
 
 - (BOOL)isHiddenPath:(const char *)path;
 - (BOOL)shouldHideEnvironmentForCurrentProcess;

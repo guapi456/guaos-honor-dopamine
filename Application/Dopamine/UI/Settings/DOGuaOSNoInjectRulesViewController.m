@@ -56,7 +56,13 @@
         [bundleIdentifiers addObject:value];
     }
 
-    [[DOGuaOSRuleManager sharedManager] setNoInjectBundleIdentifiers:bundleIdentifiers.array];
+    NSError *saveError = nil;
+    if (![[DOGuaOSRuleManager sharedManager] setNoInjectBundleIdentifiers:bundleIdentifiers.array error:&saveError]) {
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"保存失败" message:saveError.localizedDescription preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:@"确定" style:UIAlertActionStyleDefault handler:nil]];
+        [self presentViewController:alert animated:YES completion:nil];
+        return;
+    }
     [self.navigationController popViewControllerAnimated:YES];
 }
 

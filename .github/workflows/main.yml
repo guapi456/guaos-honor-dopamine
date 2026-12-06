@@ -42,6 +42,9 @@ jobs:
         with:
           packages: ldid findutils sed coreutils make
 
+      - name: Rule Runtime Regression
+        run: bash tests/run_macos_tests.sh
+
       - name: Install better GNU Make
         run: |
           brew install make

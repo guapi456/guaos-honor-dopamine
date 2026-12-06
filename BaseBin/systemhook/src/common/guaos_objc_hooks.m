@@ -19,7 +19,7 @@ static BOOL GuaOSIsJailbreakBundleIdentifier(NSString *identifier)
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         hiddenIdentifiers = [NSSet setWithArray:@[
-            @"com.guapioss.Honor", @"com.opa334.Dopamine",
+            @"com.guapioss.Honor", @"com.guapioss.GuaOSStore", @"com.opa334.Dopamine",
             @"com.opa334.TrollStore", @"org.coolstar.SileoStore",
             @"com.saurik.Cydia", @"xyz.willy.Zebra",
             @"com.tigisoftware.Filza", @"org.coolstar.Sileo",
@@ -35,7 +35,7 @@ static BOOL GuaOSCanOpenURL(id self, SEL command, NSURL *url)
         static NSSet<NSString *> *hiddenSchemes;
         static dispatch_once_t onceToken;
         dispatch_once(&onceToken, ^{
-            hiddenSchemes = [NSSet setWithArray:@[@"cydia", @"sileo", @"zbra", @"filza", @"dopamine", @"trollstore"]];
+            hiddenSchemes = [NSSet setWithArray:@[@"cydia", @"sileo", @"guaos", @"honor", @"guappp", @"zbra", @"filza", @"dopamine", @"trollstore"]];
         });
         if ([hiddenSchemes containsObject:scheme]) return NO;
     }
@@ -113,7 +113,15 @@ static NSArray *GuaOSContentsOfDirectoryAtPath(id self, SEL command, NSString *p
         if (error) *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:ENOENT userInfo:nil];
         return nil;
     }
-    return origContentsOfDirectoryAtPath ? origContentsOfDirectoryAtPath(self, command, path, error) : nil;
+    NSArray *contents = origContentsOfDirectoryAtPath ? origContentsOfDirectoryAtPath(self, command, path, error) : nil;
+    if (!contents || !guaos_rules_should_hide_environment()) return contents;
+    NSMutableArray *visible = [NSMutableArray arrayWithCapacity:contents.count];
+    for (NSString *entry in contents) {
+        if (!guaos_rules_path_hidden([path stringByAppendingPathComponent:entry].fileSystemRepresentation)) {
+            [visible addObject:entry];
+        }
+    }
+    return visible;
 }
 
 static NSData *GuaOSContentsAtPath(id self, SEL command, NSString *path)

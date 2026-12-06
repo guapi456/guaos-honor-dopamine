@@ -90,13 +90,14 @@ jobs:
         run: |
             set -x
             cd Application/Dopamine/Resources
-            ./download_bootstraps.sh
+            bash ./download_bootstraps.sh
 
       - name: Build
         run: |
           set -x
           export BASEDIR="$(pwd)"
           export THEOS="${BASEDIR}/theos"
+          chmod +x BaseBin/tar
           gmake -j$(sysctl -n hw.logicalcpu) NIGHTLY=1
 
       - name: Upload Artifact

@@ -60,11 +60,6 @@ static int hidden_errno(void)
     return -1;
 }
 
-static bool should_hide_path(const char *path)
-{
-    return guaos_rules_should_hide_environment() && guaos_rules_path_hidden(path);
-}
-
 static bool should_hide_at(int fd, const char *path)
 {
     if (!path || !guaos_rules_should_hide_environment()) return false;
@@ -77,6 +72,11 @@ static bool should_hide_at(int fd, const char *path)
     }
     int length = snprintf(absolute, sizeof(absolute), "%s/%s", parent, path);
     return length >= 0 && (size_t)length < sizeof(absolute) && guaos_rules_path_hidden(absolute);
+}
+
+static bool should_hide_path(const char *path)
+{
+    return should_hide_at(AT_FDCWD, path);
 }
 
 static int hide_stat(const char *path, struct stat *st)
@@ -226,7 +226,10 @@ static int hide_statfs(const char *path, struct statfs *buf)
 {
     if (should_hide_path(path)) return hidden_errno();
     int result = orig_statfs(path, buf);
-    if (result == 0 && guaos_rules_should_hide_environment() && guaos_rules_path_hidden(buf->f_mntonname)) return hidden_errno();
+    if (result == 0 && guaos_rules_should_hide_environment() &&
+        (guaos_rules_path_hidden(buf->f_mntonname) || guaos_rules_path_hidden(buf->f_mntfromname))) {
+        return orig_statfs("/", buf);
+    }
     return result;
 }
 
@@ -238,7 +241,7 @@ static int hide_getfsstat(struct statfs *buf, int bufsize, int flags)
     int count = result < capacity ? result : capacity;
     int kept = 0;
     for (int i = 0; i < count; i++) {
-        if (guaos_rules_path_hidden(buf[i].f_mntonname)) continue;
+        if (guaos_rules_path_hidden(buf[i].f_mntonname) || guaos_rules_path_hidden(buf[i].f_mntfromname)) continue;
         if (kept != i) buf[kept] = buf[i];
         kept++;
     }
@@ -251,7 +254,7 @@ static int hide_getmntinfo(struct statfs **mounts, int flags)
     if (result <= 0 || !mounts || !*mounts || !guaos_rules_should_hide_environment()) return result;
     int kept = 0;
     for (int i = 0; i < result; i++) {
-        if (guaos_rules_path_hidden((*mounts)[i].f_mntonname)) continue;
+        if (guaos_rules_path_hidden((*mounts)[i].f_mntonname) || guaos_rules_path_hidden((*mounts)[i].f_mntfromname)) continue;
         if (kept != i) (*mounts)[kept] = (*mounts)[i];
         kept++;
     }

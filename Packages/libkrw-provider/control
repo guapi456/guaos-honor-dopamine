@@ -1,12 +1,14 @@
-Package: libkrw0-dopamine
+Package: libkrw0-guaos
 Name: libkrw Plug-in (GuaOS)
 Author: GuaOS Team
 Maintainer: GuaOS Team
 Architecture: iphoneos-arm64
-Version: 2.0.4
-Provides: libkrw0-plugin, libkrw0-guaos
+Version: 2.0.5
+Provides: libkrw0-plugin, libkrw0-dopamine (= 2.0.5)
+Conflicts: libkrw0-dopamine
+Replaces: libkrw0-dopamine
 Depends: libiosexec1 (>= 1.3.1)
 Section: Libraries
 Priority: standard
-Homepage: https://github.com/guapioss/guaos-honor-dopamine
+Homepage: https://github.com/guapi456/guaos-honor-dopamine
 Description: libkrw Plug-in for GuaOS (Shared Library)

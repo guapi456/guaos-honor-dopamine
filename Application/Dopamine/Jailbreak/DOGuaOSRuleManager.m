@@ -301,10 +301,16 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
         if (pid <= 1 || pid == getpid()) continue;
         char path[PROC_PIDPATHINFO_MAXSIZE] = {0};
         if (proc_pidpath(pid, path, sizeof(path)) <= 0) continue;
-        NSString *bundleIdentifier = [self bundleIdentifierForExecutablePath:[NSString stringWithUTF8String:path]];
-        if (bundleIdentifier.length > 0 &&
-            [bundleIdentifiers containsObject:bundleIdentifier]) {
-            kill(pid, SIGKILL);
+        NSString *executable = [NSString stringWithUTF8String:path];
+        NSString *bundleIdentifier = [self bundleIdentifierForExecutablePath:executable];
+        NSRange parentRange = [executable rangeOfString:@".app/"];
+        NSString *parentIdentifier = parentRange.location == NSNotFound ? nil :
+            [self bundleIdentifierForExecutablePath:[executable substringToIndex:parentRange.location + 5]];
+        if ((bundleIdentifier && [bundleIdentifiers containsObject:bundleIdentifier]) ||
+            (parentIdentifier && [bundleIdentifiers containsObject:parentIdentifier])) {
+            if (kill(pid, SIGKILL) != 0 && errno != ESRCH) {
+                NSLog(@"[GuaOS] failed to terminate %@ (%d): %s", bundleIdentifier, pid, strerror(errno));
+            }
         }
     }
     free(pids);
@@ -318,8 +324,7 @@ static NSString * const kRuntimeHiddenPathsKey = @"HiddenPaths";
     NSRange extensionRange = [path rangeOfString:@".appex/"];
     NSRange bundleRange = appRange;
     NSUInteger bundleSuffixLength = 4;
-    if (extensionRange.location != NSNotFound &&
-        (bundleRange.location == NSNotFound || extensionRange.location < bundleRange.location)) {
+    if (extensionRange.location != NSNotFound) {
         bundleRange = extensionRange;
         bundleSuffixLength = 6;
     }

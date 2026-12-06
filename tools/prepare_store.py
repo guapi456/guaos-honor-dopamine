@@ -7,6 +7,7 @@ import json
 import plistlib
 import struct
 import subprocess
+import sys
 import tarfile
 import tempfile
 from pathlib import Path
@@ -144,6 +145,41 @@ def tar_tree(directory, original_metadata):
     return output.getvalue()
 
 
+def sign_store(app, entitlements, stage):
+    # Seal resources after signing helpers; keep each executable's own privileges.
+    signed = []
+    for path in sorted(app.rglob("*")):
+        if not path.is_file() or path.name == "GuaOS":
+            continue
+        with path.open("rb") as stream:
+            magic = stream.read(4)
+        if magic not in (b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe"):
+            continue
+        original = subprocess.check_output(["ldid", "-e", str(path)])
+        command = ["codesign", "--force", "--sign", "-", "--timestamp=none",
+            "--generate-entitlement-der"]
+        if original:
+            helper_entitlements = stage / "helper-entitlements.plist"
+            helper_entitlements.write_bytes(original)
+            command += ["--entitlements", str(helper_entitlements)]
+        subprocess.run(command + [str(path)], check=True)
+        subprocess.run(["codesign", "--verify", "--strict", str(path)], check=True)
+        restored = subprocess.check_output(["ldid", "-e", str(path)])
+        if (plistlib.loads(restored) if restored else {}) != (plistlib.loads(original) if original else {}):
+            raise ValueError(f"Helper entitlements changed: {path.name}")
+        signed.append(path.relative_to(app).as_posix())
+    entitlement_path = stage / "entitlements.plist"
+    entitlement_path.write_bytes(plistlib.dumps(entitlements))
+    subprocess.run(["codesign", "--force", "--sign", "-", "--timestamp=none",
+        "--generate-entitlement-der", "--entitlements", str(entitlement_path), str(app)], check=True)
+    subprocess.run(["codesign", "--verify", "--deep", "--strict", "--verbose=2", str(app)], check=True)
+    restored = plistlib.loads(subprocess.check_output(["ldid", "-e", str(app / "GuaOS")]))
+    if restored != entitlements:
+        raise ValueError("Store entitlements changed during bundle signing")
+    return {"method": "codesign ad-hoc, inside-out", "deep_strict_verified": True,
+        "entitlements_verified": True, "executables": signed + ["GuaOS"]}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--unsigned-check", action="store_true",
@@ -191,6 +227,13 @@ def main():
         info["CFBundleIcons~ipad"]["CFBundlePrimaryIcon"] = {
             "CFBundleIconFiles": ["GuaOSIcon", "GuaOSPad"], "UIPrerenderedIcon": True}
         (app / "Info.plist").write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
+        for path in app.rglob("Info.plist"):
+            if path == app / "Info.plist":
+                continue
+            nested_info = plistlib.loads(path.read_bytes())
+            if nested_info.get("CFBundleIdentifier") == "org.coolstar.SileoStore":
+                nested_info["CFBundleIdentifier"] = STORE_ID
+                path.write_bytes(plistlib.dumps(nested_info, fmt=plistlib.FMT_BINARY))
         for path in app.rglob("*.strings"):
             values = plistlib.loads(path.read_bytes())
             path.write_bytes(plistlib.dumps(replace_values(values, "zh" in path.parent.name),
@@ -226,14 +269,10 @@ def main():
             print(json.dumps(report, indent=2))
             print("PASS: vendor checksum, Mach-O literal expectations, metadata, localizations, icons; no unsigned deb emitted")
             return
-        entitlement_path = stage / "entitlements.plist"
         values = plistlib.loads(entitlements)
         groups = values.get("keychain-access-groups", [])
         values["keychain-access-groups"] = list(dict.fromkeys(groups + ["com.guapioss.GuaOS"]))
-        entitlement_path.write_bytes(plistlib.dumps(values))
-        subprocess.run(["ldid", "-I" + STORE_ID, "-S" + str(entitlement_path), str(app / "GuaOS")], check=True)
-        subprocess.run(["ldid", "-s", str(app)], check=True)
-        subprocess.run(["codesign", "--verify", "--deep", str(app)], check=True)
+        report["signing"] = sign_store(app, values, stage)
         output = ROOT / "Application/Dopamine/Resources/guaos.deb"
         output.write_bytes(write_ar({"debian-binary": b"2.0\n",
             "control.tar.xz": tar_tree(stage / "control", metadata["control"]),
@@ -265,5 +304,5 @@ def prepare_app_branding():
 
 if __name__ == "__main__":
     main()
-    if "--unsigned-check" not in __import__("sys").argv:
+    if "--unsigned-check" not in sys.argv:
         prepare_app_branding()

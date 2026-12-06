@@ -58,8 +58,9 @@ int main(int argc, char **argv)
         assert([@{@"CFBundleIdentifier": @"com.example.target"} writeToFile:
             [app stringByAppendingPathComponent:@"Info.plist"] atomically:YES]);
         BOOL enabled = argc == 1 || strcmp(argv[1], "disabled");
-        assert([@{@"AppHideEnvironment": enabled ? @[@"com.example.target"] : @[],
-            @"HiddenPaths": @[hidden]} writeToFile:config atomically:YES]);
+        NSDictionary *rules = @{@"AppHideEnvironment": enabled ? @[@"com.example.target"] : @[],
+            @"HiddenPaths": @[hidden]};
+        assert([rules writeToFile:config atomically:YES]);
         configPath = config.fileSystemRepresentation;
         processPath = [app stringByAppendingPathComponent:@"Target"].fileSystemRepresentation;
 

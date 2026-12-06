@@ -59,6 +59,12 @@ The latter still requires an explicit decision about the existing environment.
 in-app Apps / `+` / Install from URL route, checked against its 2.1.1 source.
 That route does not require changing the URL Scheme setting.
 
+Follow-up on 2026-12-07 around 00:41 UTC+8: a fresh installation-proxy
+enumeration still returned 138 apps, with TrollStore 2.1.1 present and
+`com.guapioss.Honor` absent. No Honor installation, jailbreak, or environment
+replacement was performed. `GOAL_AUDIT.md` preserves the unmet requirements
+and the manual-installation dependency.
+
 After installation, verify launch, displayed brand, settings, installed-app
 icons/search, rule editing/rollback, and persistence before attempting any
 runtime environment changes. Actual hiding/no-injection, bootstrapping,

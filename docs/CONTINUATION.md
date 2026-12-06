@@ -35,6 +35,7 @@ archive inspection, installation, and device behavior separate.
 - Detailed Mijia comparison and acceptance checklist: `MIJIA_COMPARISON.md`.
 - Device observations and non-replacement constraints: `DEVICE_VALIDATION.md`.
 - Exact side-by-side installation and pending acceptance: `MANUAL_ACCEPTANCE.md`.
+- Goal evidence/gaps and repeated installation dependency: `GOAL_AUDIT.md`.
 - Implemented: transactional App/extension rules, C/XPC refreshable runtime
   config, hide/no-injection decisions, diagnostics/timeouts, icon refresh,
   branded and signed store/support packages, locked/atomic APT repair.
@@ -103,3 +104,8 @@ archive inspection, installation, and device behavior separate.
   Install from URL (does not need URL Scheme enabled). No successful remote
   tap or installation is established. The next external dependency is
   manual installation and opening Honor without pressing Jailbreak.
+- 2026-12-07 00:41 UTC+8 audit: current app enumeration still lacks Honor.
+  RC3, CI, remote assets, and a fresh full archive check passed. The same
+  installation dependency has persisted across three consecutive goal turns.
+  Treat completion as unproven and pause for manual install/open or a working
+  control route; do not retry equivalent failed UI requests or replace the root.

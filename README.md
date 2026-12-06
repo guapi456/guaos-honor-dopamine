@@ -57,6 +57,9 @@ official 3.0.13 tag, exploit-file identities, and submodule pins.
 [Manual acceptance](docs/MANUAL_ACCEPTANCE.md) pins the exact RC3 installation
 route and separates UI-only checks from the unapproved environment-changing
 runtime phase.
+[The completion audit](docs/GOAL_AUDIT.md) records delivered evidence and
+the outstanding manual-installation/device-behavior dependencies. The overall
+product goal is not complete.
 
 ## Build
 

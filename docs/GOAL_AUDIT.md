@@ -100,3 +100,27 @@ No independent source/build/archive work remains necessary to begin the
 installation phase. Repeating the same failed activation calls or issuing
 another documentation-only candidate would not supply the missing evidence.
 Resume from RC3 and this acceptance record once the external state changes.
+
+## Continuation Check: 2026-12-08
+
+At 11:51 UTC+8 (host local date), direct structured installation-proxy and
+usbmux checks found only one connected device: iPhone10,2, iOS 16.7.15,
+build 20H380, over USB. Its 174-app lookup contained neither
+`com.guapioss.Honor` nor a TrollStore identity. The original iPhone8,2
+acceptance device was not connected. Its old root and working DVT services
+are not evidence about this replacement device.
+
+An initial CLI-output JSON parse failed in PowerShell; its count and absence
+result were discarded. The observations above come from
+the subsequent successful device-library calls, not that failed parse.
+
+The worktree was clean and local/remote working branch and remote main all
+resolved to `588974fde6bc40d810665333f1529034e62ad5ab` before this documentation
+update. The checked RC3 binary source and earlier build/archive evidence
+remain unchanged; no rebuild or new installation/runtime result is claimed.
+
+The installation/control dependency already audited over three consecutive
+goal turns is still unmet. Mark the goal blocked rather than complete.
+Resume when the original device is reconnected and exact RC3 is installed
+and opened, or when the intended replacement device and a working
+installation route are established. No device mutation was performed.

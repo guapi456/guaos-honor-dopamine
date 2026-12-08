@@ -1,6 +1,7 @@
 # Honor / GuaOS Continuation
 
-Updated: 2026-12-07. Previous task: 01a24b72-6305-70d1-b70c-b695e8cde08e.
+Updated: 2026-12-08 (host local date, Asia/Shanghai).
+Previous task: 01a24b72-6305-70d1-b70c-b695e8cde08e.
 Original requirements: 01a2429e-a3b9-7b41-a2bb-b6c888bf1119.
 
 ## Actual Goal
@@ -63,13 +64,19 @@ archive inspection, installation, and device behavior separate.
 ## Remaining Validation
 
 - No installation or runtime functional test has been performed.
-- USB device: iPhone8,2 / iOS 15.8.8 / 19H422. Newer app enumeration finds
-  TrollStore, not Honor or Mijia. A DVT preboot listing still finds a
-  `zhifukkk-` root. Older app-installation notes are not current evidence.
-- DDI is mounted. TrollStore launch without killing its process, screenshots,
-  and accessibility inspection worked. Frida attachment failed; UI activation
-  is not confirmed. TrollStore URL installs are disabled. No installation,
-  jailbreak, persistence helper, settings change, or replacement occurred.
+- Original acceptance device: iPhone8,2 / iOS 15.8.8 / 19H422. Its latest
+  recorded enumeration found TrollStore, not Honor or Mijia. A DVT preboot
+  listing found a `zhifukkk-` root. This device is no longer connected.
+- On that original device, DDI mounting, TrollStore launch without killing
+  its process, screenshots, and accessibility inspection worked. Frida
+  attachment failed; UI activation was not confirmed. Its separate URL
+  Scheme setting was off; the in-app URL-install command does not require it.
+- Fresh 2026-12-08 11:51 UTC+8 structured checks found only one connected
+  device: iPhone10,2 / iOS 16.7.15 / 20H380, over USB. Its installation-proxy
+  lookup returned 174 apps, with neither Honor nor TrollStore present.
+  The old root/DDI/access observations must not be transferred to this device.
+- No installation, jailbreak, persistence-helper change, settings change,
+  or environment replacement occurred on either device in this continuation.
 - Read `DEVICE_VALIDATION.md` before device work. Do not replace the existing
   environment without an explicit decision.
 - Hiding is user-space filtering, not kernel removal or universal bypass.
@@ -109,3 +116,12 @@ archive inspection, installation, and device behavior separate.
   installation dependency has persisted across three consecutive goal turns.
   Treat completion as unproven and pause for manual install/open or a working
   control route; do not retry equivalent failed UI requests or replace the root.
+- 2026-12-08 continuation: worktree was clean, and local/remote branch plus
+  remote main were all `588974fde6bc40d810665333f1529034e62ad5ab` before this
+  documentation update. The connected device has changed as recorded above;
+  the original acceptance device is absent. No new installation/control
+  route or functional evidence exists. The previously audited installation
+  dependency remains blocked, not complete. Reconnect the original device
+  and install/open exact RC3, or establish the intended replacement test
+  device and a working installation route. Runtime environment changes still
+  require a separate explicit decision. Do not rebuild an unchanged candidate.

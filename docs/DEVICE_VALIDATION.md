@@ -75,3 +75,22 @@ Local screenshots are in the parent `deliverables` directory:
 `device-navigation-probe-20261206.png`, plus the follow-up
 `device-advanced-probe-20261206.png`. They were inspected locally and are
 not included in the release or committed to this repository.
+
+## Connected Device Changed: 2026-12-08
+
+At 11:51 UTC+8, a fresh direct installation-proxy lookup returned 174 apps
+on iPhone10,2 / iOS 16.7.15 / 20H380. Neither Honor nor TrollStore was found.
+A separate usbmux enumeration found this as the only connected device,
+over USB; the original iPhone8,2 acceptance device was absent.
+
+The initial CLI JSON parse failed in PowerShell and was not used as
+evidence. The successful retry used
+`create_using_usbmux`, `InstallationProxyService.get_apps`, and
+`usbmux.list_devices` directly, without textual JSON round-tripping.
+
+Do not attribute the original device's old preboot root, mounted DDI,
+TrollStore settings, or working DVT services to this device. No installation,
+launch, settings change, jailbreak, bootstrap, or environment replacement
+was attempted in this follow-up. Installation and all functional acceptance
+remain pending; restore the original acceptance setup or establish the
+intended replacement device and installation route first.

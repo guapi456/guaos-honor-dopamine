@@ -1,7 +1,7 @@
 # Manual Device Acceptance
 
 Status: not executed. Build/archive evidence does not fill these results.
-Updated 2026-12-07, Asia/Shanghai.
+Updated 2026-12-08, Asia/Shanghai (host local date).
 
 ## Exact Candidate
 
@@ -22,8 +22,13 @@ https://github.com/guapi456/guaos-honor-dopamine/releases/download/honor-guaos-3
 
 ## Installation And UI Only
 
-The currently observed device contains an old `zhifukkk-` preboot root.
-Do not remove or replace it during this phase.
+The original iPhone8,2 / iOS 15.8.8 acceptance device contained an old
+`zhifukkk-` preboot root. Do not remove or replace it during this phase.
+On 2026-12-08, that device was absent; the only connected device was
+iPhone10,2 / iOS 16.7.15 with neither Honor nor TrollStore found. The steps
+below apply to the original TrollStore-equipped acceptance setup, not an
+assumption that TrollStore is available on the replacement device. Restore
+that setup or establish the intended test device and installation route.
 
 1. Open the existing TrollStore.
 2. Select Apps, then the top-right `+`, then Install from URL. Enter the
